@@ -11,16 +11,25 @@ The design should remain capable of evolving into a faculty deployment, but
 production infrastructure must be added only when a real requirement or
 measurement justifies it.
 
-> **Status date:** 2026-10-18
+> **Status date:** 2026-11-14
 >
-> **Current focus:** complete the benchmarking methodology and remaining
-> critical validation before performance tuning or publication-oriented model
-> optimization.
+> **Current focus:** close supervisor/panel feedback through clearer UI,
+> related-work comparison, reproducible NLP/LLM evaluation, user acceptance
+> and measured deployment/concurrency evidence.
 
 > **Pilot packaging:** a reproducible single-server Docker deployment and a
 > guarded local demo-account importer are now implemented. They remain a
 > controlled UAT package—not a production-readiness claim—until the outstanding
 > QA, sync-recovery, restore-drill, security, and load evidence is completed.
+
+**Next work:** start LIT-01, METHOD-01 and DESIGN-01; prepare UAT-01 recruitment
+in parallel. The initial REVIEW-01 feedback mapping is already in this README
+and must be updated as evidence arrives.
+
+- [Execution order and completion status](#execution-order-and-status)
+- [Supervisor and panel feedback mapping](#feedback-sources-and-scope-boundaries)
+- [Task details beginning with Phase 1](#phase-1---prepare-evidence-and-recruit-reviewers)
+- [Previously completed implementation](#recorded-completed-implementation)
 
 ## Start Here in a New Development Session
 
@@ -64,7 +73,7 @@ The main user flows are:
 3. Review publications, supplement missing abstracts, and refine expertise.
 4. Maintain academic background and export a PDF/DOCX snapshot.
 5. Search staff and match course/grant specifications to ranked staff.
-6. Compare internal expertise with global or peer data and generate gap reports.
+6. Compare expertise with Global topics, review Peer curriculum excerpts and generate Global-only priorities.
 
 ## Current Architecture
 
@@ -125,7 +134,7 @@ Status meanings:
 | UC-4 Reset/change password | Implemented | Forgot/reset/change flows and email delivery exist. Only SHA-256 digests of high-entropy reset tokens are stored; new requests revoke earlier links, and invalid/expired links have focused tests. |
 | UC-5 Notification email | Implemented | SMTP-backed registration and password-reset notifications plus notification logging exist. Delivery depends on valid SMTP configuration. |
 | UC-6 Role-based dashboard | Implemented | Portfolio-derived sidebars, staff/admin view selection, dual-role toggle, and backend portfolio checks exist. The administrator Strategic Dashboard presents a benchmark-independent overview of the most represented expertise areas, profile coverage, staff and department reach, and concise concentration/data-gap signals without exposing individual assignments. |
-| UC-7 Consult staff profiles | Partial | Directory, category search, department filter, grouping, and detail views exist. The API still loads the full result set and performs much of the search in Python; pagination and access scoping are pending. |
+| UC-7 Consult staff profiles | Implemented / final acceptance pending | SQL category/department filtering, stable pagination, aggregate counts and detail views exist. Faculty Administrators have faculty-wide access; department is a filter. PERF-01 is recorded complete; QA-01 remains. |
 | UC-8 Generate expertise profiles | Implemented | ORCID identity resolution, OpenAlex publication harvesting, abstract processing, SciBERT extraction, LLM normalization, tag embedding, and persistence exist. Quality still depends on evaluation and tuning. |
 | UC-9 Supplement abstract | Implemented | Staff can enter an abstract or upload validated, size-limited PDF/DOCX text; embeddings/tags are refreshed. |
 | UC-10 Academic background | Implemented | CRUD plus CSV template download and bulk import are available for education, appointment, award, and service records. |
@@ -210,7 +219,8 @@ The old synchronous-request design is no longer current.
 
 Before BENCH-01, UC-15/16 clustered individual rows from the global
 `ExpertiseTag` table, which described the vocabulary rather than institutional
-capacity. BENCH-01 is now implemented: current UC-15/16 code constructs one
+capacity. Current Global coverage uses BENCH-01; UC-16 no longer uses embeddings.
+The Global pipeline constructs one
 vector per eligible staff profile and clusters those staff vectors. An eligible
 profile belongs to an active academic staff member or an
 active dual-role administrator and contains at least one usable tag link. For a
@@ -368,8 +378,8 @@ The following rules are the implemented UC-15/16/17 business contract:
   approve the unit of analysis and interpretation, and validate the retrieval or
   ranking method. Only then should stakeholders decide whether Global and Peer
   evidence stay side by side or receive an explicit combined weighting.
-Supervisor meeting questions and speaking notes are maintained separately in
-[`SUPERVISOR_MEETING_TALKING_POINTS.md`](SUPERVISOR_MEETING_TALKING_POINTS.md).
+Supervisor review preparation and unresolved decisions are tracked in
+the REVIEW-02 task in this README.
 
 ### Human Validation Plan for Analytical Use Cases
 
@@ -439,9 +449,7 @@ encryption at rest, or production readiness.
 - There is no general response cache and no API rate limiter yet.
 - Auditability is limited to selected records such as sync jobs and notification
   logs; there is no comprehensive administrator audit trail.
-- The key automated tests cover first-login sync, queue publication failure, and
-  peer-document chunk completeness. Authentication, mapping, authorization,
-  database constraints, and benchmarking formulas need focused coverage.
+- Focused tests exist for sync, security, search, uploads, benchmarking and other critical paths. Their presence does not close end-to-end acceptance, real concurrent database submissions, worker recovery or human evaluation.
 - `docs/SCALABILITY_STRATEGY.md` is stale: it still describes synchronous sync,
   `BackgroundTasks`, ARQ alternatives, speculative cache/pool values, and an
   inaccurate model of async database waiting. Treat those sections as historical
@@ -452,38 +460,654 @@ encryption at rest, or production readiness.
 
 ## Development Roadmap (One Task per Session)
 
-The IDs below are intended to be used as session scopes. Do not combine several
-tasks merely because they are listed together.
+This is the execution plan as of **2026-11-14**. Core flows have code; remaining
+FYP work is usability, credible evaluation, deployment/concurrency evidence and
+report/viva preparation. This update is a source/document review, not a new
+runtime acceptance pass.
 
-Recommended dependency-aware implementation order as of 2026-10-18:
+**Start here:** follow the phase table and task details below. Choose one task
+per development session. Recruitment and report drafting can proceed alongside
+implementation. Formal evaluation follows a frozen protocol.
 
-1. `DOCREP-01` - prepare clean, reviewable text for the next UC-14/16 UAT.
-2. `PEER-01` - implemented synthetic baseline; repeat calibration with the
-   supplied institutional syllabus and supervisor/faculty labels when available.
-3. `BENCH-02` - replace IEEE with the limited OpenAlex UC-15 topic-coverage
-   baseline.
-4. `BENCH-03` - complete the UC-17 separate-source/combined presentation and
-   capture stakeholder decisions about weighting.
-5. `MAP-01` - evaluate UC-14 after it uses the shared document representation.
-6. `EMBED-01` - use the accumulated UC-14/16 examples for the small formal
-   "good enough" embedding evaluation; this does not block the first UAT.
-7. `SYNC-01` - validate recovery and operations for the already implemented
-   synchronization queue.
-8. `QA-01` - run the final critical end-to-end acceptance pass after the core
-   analytical and synchronization paths are settled.
-9. `DOC-01` - reconcile remaining scalability documentation and the FYP report
-   when the report source is available.
-10. `DEMO-01` - as the final pre-demo task, rebuild a clean local demonstration
-    dataset and enqueue staff synchronization.
-11. `PERF-02`, then `PERF-03` - measure first and tune only a proven bottleneck.
-12. `DEPLOY-01` - package the verified system for a faculty pilot.
-13. `NLP-01`, then `NLP-02`, then `RESEARCH-01` - optional post-core research
-    and publication work.
+**Status rules:**
 
-`BENCH-01`, `PERF-01`, `SEC-01`, and `ARCH-01` are complete and should not be
-reopened unless a later task exposes a concrete regression.
+- **Recorded complete [x]:** earlier implementation/verification is recorded.
+  Retain its evidence and date; this is not a fresh verification claim.
+- **Partial [ ]:** code, tooling, data or drafts exist, but work or acceptance
+  evidence remains. An unchecked task is not necessarily unimplemented.
+- **Pending [ ]:** no completion evidence was found in the reviewed repository;
+  this does not assert that no offline work has happened.
+- **Future work [ ]:** outside minimum FYP completion.
+- Close a task only after its acceptance criteria are met. Add evidence path,
+  date, result, limitations and affected report sections. A script or a
+  successful model call alone does not establish accuracy or acceptance.
 
-### P0 - Finish the FYP Core
+### Execution Order and Status
+
+P0 means required before final FYP evaluation/viva. P1 means pilot preparation
+or conditional optimization. Tasks marked P0/P1 have a minimum FYP milestone
+and additional pilot gates; the first milestone does not close the whole task.
+
+| Order | Priority | Task | Status | Deliverable |
+|---|---|---|---|---|
+| 1A | P0 | REVIEW-01 | Partial | Map feedback to tasks, evidence and report sections; initial matrix is below. |
+| 1B | P0 | LIT-01 | Pending | Cited related-system/method comparisons and a specific research gap. |
+| 1C | P0 | METHOD-01 | Partial | Actual NLP pipeline, model roles, staff aggregation and AI boundaries. |
+| 1D | P0 | DESIGN-01 | Partial | Requirement-to-test traceability, architecture diagrams and workload assumptions. |
+| 1E, parallel | P0 | UAT-01 | Pending | Feedback instruments and recruitment of approximately 3-5 participants. |
+| 2A | P0 | UI-01 | Partial | Clear identity, active view, portfolio and last-successful-update information. |
+| 2B | P0 | UI-02 | Partial | Guided workflows and department composition in the expertise chart. |
+| 2C | P0 | PEER-02 | Pending | Confirm peer input scope and validate overview filtering on representative material. |
+| 2D | P0 | REVIEW-02 | Pending | Supervisor checkpoint before formal UAT. |
+| 3A | P0 | NLP-01 | Partial | Pilot annotations, then freeze labels, metrics and development/test separation. |
+| 3B | P0 | NLP-03 | Partial | Extraction-only versus extraction-plus-LLM ablation and error analysis. |
+| 3C | P0 | NLP-02 | Partial | Successful controlled provider comparison and justified model choice. |
+| 3D | P0 | EMBED-01 | Pending | Small human-grounded embedding check for active matching/coverage uses. |
+| 4A | P0 | MAP-01 | Partial | Human-labelled course and grant ranking evaluation. |
+| 4B | P0 | BENCH-03 | Partial | Administrator validation of Global coverage/priorities and Gap naming. |
+| 4C | P0 | UAT-02 | Pending | Staff/admin feedback, task results, statistics and corrective actions. |
+| 5A | P0 | SYNC-01 | Partial | Concurrency, recovery, repeat-sync and stage timing evidence. |
+| 5B | P0 / P1 | DEPLOY-01 | Partial | Demonstrate existing Docker package; complete HTTPS/restore/rollback gates before pilot sign-off. |
+| 5C | P0 | PERF-02 | Pending | Measured browsing/search and task-submission baseline under a declared faculty workload. |
+| 5D, conditional | P1 | PERF-03 | Pending | Fix measured bottlenecks; add relevant controls before public access. |
+| 6A | P0 | QA-01 | Partial | Final UC-1 to UC-18 acceptance record and targeted regression checks. |
+| 6B | P0 | DOC-01 | Partial | Repository docs and FYP report reconciled with actual results. |
+| 6C | P0 | DEMO-01 | Partial | Final demo dataset and readiness check using existing guarded tooling. |
+| 6D | P0 | VIVA-01 | Pending | Rehearsed demonstration, panel responses and fallback presentation. |
+| After FYP | Future | RESEARCH-01 | Future work | Narrow publication question and larger experiments, if pursued. |
+
+**Dependencies:** start recruitment early. Preliminary feedback/annotations may
+refine NLP-01 before the protocol is frozen. NLP-03 and NLP-02 share the frozen
+labels; preliminary MAP-01 examples can inform EMBED-01, but final ranking runs
+use the selected frozen model. UAT-02 needs reviewed workflows and recruitment,
+not publication-scale experiments. Phase 5 can run alongside evaluation once
+target paths are stable: use focused smoke checks first, then final QA-01.
+Draft the report throughout; DOC-01 is its final reconciliation. PERF-02 does
+not depend on final QA-01, avoiding a circular acceptance dependency.
+
+### Feedback Sources and Scope Boundaries
+
+Sources: [supervisor meeting on 2026-10-20](docs/FYP2%20Meeting%201.docx)
+(recording timestamps below) and FYP1 panel comments supplied by the user.
+Panel teaching backgrounds do not create extra requirements. Source documents
+do not authorize email sending, data resets or implementation of every suggestion.
+
+| Feedback | Response tasks | Current evidence / closure |
+|---|---|---|
+| Panel 1: no related-work comparison | LIT-01 | Pending cited comparison. |
+| Panel 1: deployment for a huge audience | DESIGN-01, SYNC-01, DEPLOY-01, PERF-02; PERF-03 if justified | Queue/package exist; measured capacity and recovery remain. |
+| Panel 1: all modules developed using AI | METHOD-01, DESIGN-01 | Ambiguous; distinguish AI-assisted development from runtime AI and clarify if needed. |
+| Panel 1: problem clearly presented | LIT-01, DESIGN-01 | Positive feedback; strengthen comparison/traceability, not a problem rewrite. |
+| Panel 2: NLP model unclear; LLM comparison questions | METHOD-01, NLP-01/02/03, EMBED-01, MAP-01 | Preliminary scripts/results do not close formal evaluation. |
+| Supervisor 09:03-12:55: roles and dual-role labels | UI-01 | View toggle exists; clearer labels remain. |
+| Supervisor 13:54-14:28: last update visibility | UI-01 | History timestamps exist; validate discoverability. |
+| Supervisor 16:18-18:14: skip processed papers and explain batch/API delays | SYNC-01, PERF-02 | DOI filtering exists after fetch; repeat-sync and timing evidence remain. |
+| Supervisor 22:59-25:01: 3-5 reviewers and feedback statistics | UAT-01/02, NLP-01, MAP-01 | No completed feedback record reviewed. |
+| Supervisor 28:38-30:57: alternative APIs/configuration | METHOD-01, DOC-01 | Current source/code configuration accepted; replacement and settings UI not required. |
+| Supervisor 31:07-31:52, 35:42-36:43: intuitive workflow/UI | UI-01/02, UAT-02 | Verify with unfamiliar users. |
+| Supervisor 32:04-34:13: websites/handbooks, no universal syllabus | PEER-02 | Bound scope; no implicit crawler requirement. |
+| Supervisor 34:38-34:55: department colors/counts | UI-02 | Current chart has one color and aggregate department counts. |
+| Supervisor 35:07-36:43: testing, report/viva, backend/NLP/LLM explanation | QA-01, METHOD-01, DOC-01, VIVA-01 | Implementation exists; acceptance/report closure remains. |
+| Supervisor 35:07, 38:54-39:20: management input and CC supervisor | UAT-01 | Verify contact transcribed as Pam Ramzani before sending. |
+| Supervisor 37:04-37:14, 39:24-39:33: review improvements together | REVIEW-02 | Meeting to arrange. |
+
+Quarterly sync already exists. Public titles/abstracts were accepted in the
+discussion, but this is not formal ethics/compliance approval. A research topic
+may be part of a course, not a whole course: semantic distance is not an automatic
+curriculum gap. Topic-granularity feedback belongs in BENCH-03. The obscured
+transcript at 24:53 cannot establish a more specific requirement. Five reviewers
+is a suggested total target, not a requirement for five in each role.
+
+### Phase 1 - Prepare Evidence and Recruit Reviewers
+
+#### [ ] REVIEW-01 - Maintain the Feedback Response Matrix
+
+**Status:** Partial; initial mapping is above. **Source:** supervisor and panels.
+**Report:** revision record / feedback response appendix.
+
+**Goal:** give every comment a concrete response and verifiable closure.
+
+**Acceptance criteria:**
+
+- Track original feedback, interpretation, task ID, evidence path, report section
+  and status; distinguish requirements, suggestions and accepted scope.
+- Add dated evidence as tasks close; record justified deferrals and limitations.
+- Resolve ambiguous comments if they materially change scope. Do not infer
+  requirements solely from panel members' teaching specialisms.
+
+#### [ ] LIT-01 - Compare Related Systems and Research Methods
+
+**Status:** Pending. **Source:** Panel 1. **Report:** Related Work / Research Gap.
+
+**Goal:** establish what existing work solves and what this project contributes.
+
+**Acceptance criteria:**
+
+- Select directly relevant expertise systems and NLP/matching research; separate
+  system and method tables where their purposes differ.
+- Compare users, sources, extraction, human validation, course/grant matching,
+  benchmarking, evaluation and limitations.
+- Cite primary publications/official descriptions. Mark unreported features as
+  unknown rather than assuming absence.
+- Explain a specific gap and bounded contribution; avoid unsupported novelty claims.
+
+#### [ ] METHOD-01 - Explain the NLP Pipeline and AI Responsibilities
+
+**Status:** Partial; code and preliminary descriptions exist.
+**Source:** Panel 2 and supervisor. **Report:** Methodology / NLP / Implementation.
+
+**Acceptance criteria:**
+
+- Diagram source data, cleaning, candidate extraction, LLM normalization,
+  embedding and persistence. Explain what text each actual stage consumes;
+  do not assume every stage consumes both title and abstract.
+- Record inputs/outputs, actual model or algorithm, revision, parameters,
+  truncation/selection and failure/fallback behavior for each stage.
+- Separate extraction, embeddings, LLM text generation, deterministic ranking
+  and clustering; explain which outputs each stage can affect.
+- Explain publication-to-staff aggregation, deduplication, confidence and human
+  validation, including the limits of inferring expertise from collaborative papers.
+- Walk through one redacted or synthetic input-to-output example.
+- Distinguish AI-assisted coding from runtime AI. Document the student's design,
+  review and testing responsibility without inventing past tool use. Clarify
+  Panel 1's ambiguous wording with the supervisor if necessary.
+- Explain source coverage/topic granularity. Provider replacement and an admin
+  configuration UI are not required by this task.
+
+#### [ ] DESIGN-01 - Trace Requirements and Define the Deployment Workload
+
+**Status:** Partial; use cases and architecture exist.
+**Source:** Panel 1. **Report:** Requirements / System Design / Deployment.
+
+**Acceptance criteria:**
+
+- Map problem -> requirement/use case -> module -> verification -> result.
+  Reuse UC-1 to UC-18 instead of inventing another requirement framework.
+- Update component/deployment diagrams and a sync sequence diagram covering job
+  commit/enqueue, polling, duplicate handling and failures.
+- Explain modular-monolith, database and queue decisions through concrete trade-offs.
+- Define staff count, concurrent sessions, publications per staff, simultaneous
+  sync submissions and quarterly batch size for a plausible faculty workload.
+- Set PERF-02 targets before measuring; separate registered users, concurrent
+  requests, queue throughput and total batch completion.
+- Distinguish measured supported workload from proposed larger-scale evolution.
+
+#### [ ] UAT-01 - Prepare Feedback Materials and Recruit Participants
+
+**Status:** Pending; no completed outreach record reviewed.
+**Source:** supervisor. **Report:** Evaluation Design / Participants.
+
+**Acceptance criteria:**
+
+- Aim for approximately 3-5 participants with academic and management perspectives
+  appropriate to the outputs; report actual recruitment and sample limitations.
+- Prepare separate staff tag feedback and management ranking/coverage feedback
+  materials, source evidence, task instructions and consistent questions.
+- Pilot the questions. User feedback is not algorithm gold truth unless collected
+  under the relevant annotation protocol.
+- Verify the management contact transcribed as Pam Ramzani; coordinate with the
+  supervisor, who offered lecturer-contact help. CC her on feedback emails as
+  requested. This task record does not authorize an agent to send emails.
+- Keep identifiable invitations/responses private; track follow-ups and permissions.
+
+### Phase 2 - Improve User Flows and Review Them
+
+#### [ ] UI-01 - Clarify Roles, Active Views and Update Times
+
+**Status:** Partial; dual-role switching and completion timestamps exist.
+**Source:** supervisor 09:03-14:28. **Report:** UC-6/12 / UI Design.
+
+**Acceptance criteria:**
+
+- Show Academic Staff / Faculty Administrator and relevant portfolio clearly.
+  Distinguish account identity from active view; do not rely only on color.
+- Replace ambiguous Staff View wording with an understandable academic-view label
+  while preserving same-account switching and backend authorization.
+- Verify users can identify their role, current view and switching action.
+- Confirm last-successful-update discoverability; place it near the action if
+  needed. Distinguish last attempt, failure, success and successful no-new-data.
+
+#### [ ] UI-02 - Guide Analytical Workflows and Show Department Composition
+
+**Status:** Partial; pages and a single-color aggregate chart exist.
+**Source:** supervisor 31:07-31:52, 34:38-34:55.
+**Report:** UC-6/13-17 / UI / Usability.
+
+**Acceptance criteria:**
+
+- Explain each analytical page's purpose, input, prerequisites, next action and
+  result interpretation in user language.
+- Review loading, empty, disabled, duplicate, failure and recovery states without
+  introducing another job mechanism.
+- Show department composition within expertise areas using counts, consistent
+  colors and a legend. Define counting rules so segments reconcile with totals;
+  provide text rather than relying on color alone.
+- Record unfamiliar users' task completion/confusion and resolve material blockers;
+  screenshots or visual restyling alone do not close the task.
+
+#### [ ] PEER-02 - Validate Peer Overview Inputs
+
+**Status:** Pending validation; PEER-01's descriptive overview already exists.
+**Source:** supervisor 32:04-34:13. **Report:** UC-16 / Data / Limitations.
+
+**Acceptance criteria:**
+
+- Confirm a manageable input scope such as public handbooks/course documents in
+  supported PDF/DOCX formats; explain variation and handbook unavailability.
+- Review academic content versus administrative noise on representative permitted
+  material, retain provenance and record extraction/filter errors.
+- Keep synthetic fixtures labelled as smoke tests, not real-institution evidence.
+- Do not implicitly add crawling, staff matching or Peer gap scores; future
+  course-level alignment requires a separately approved human-labelled method.
+
+#### [ ] REVIEW-02 - Review Improvements Before Formal UAT
+
+**Status:** Pending. **Depends on:** UI-01/02, UAT-01 materials, PEER-02 scope proposal.
+**Report:** stakeholder decisions / UAT preparation.
+
+**Acceptance criteria:**
+
+- Arrange the next supervisor review through the user; prepare before/after UI,
+  sample outputs, recruitment progress and evaluation plan.
+- Record decisions on Peer scope, topic granularity, Gap naming, participant roles
+  and unresolved panel wording.
+- Resolve material workflow blockers before formal UAT; recruitment/preliminary
+  annotation may continue alongside improvements.
+
+### Phase 3 - Establish Credible NLP and Model Evidence
+
+Minimum NLP protocols, ablation, provider comparison and embedding suitability
+are core FYP evidence, not optional post-FYP publication work. Keep them small
+and reproducible; training or fine-tuning a new model is not required by default.
+
+The [27-paper DeepSeek run](backend/evaluation/reports/llm_comparison_20260621_151231.md)
+records hard F1 0.4862 and soft F1 0.6287. In the
+[5-paper comparison](backend/evaluation/reports/llm_comparison_20260621_151905.md),
+GPT and Gemini calls all failed. These historical results neither prove comparable
+provider quality nor meet the 0.85 soft-F1 target in docs/LLM_EVALUATION.md.
+Unmatched staff tags are unconfirmed candidates, not automatically genuine
+discoveries. Correct unsupported conclusions under NLP-02/03 and DOC-01.
+
+
+#### [ ] NLP-01 - Repair and Freeze the Golden-Set Evaluation Protocol
+
+**Status:** Partial; datasets and scripts exist.
+**Depends on:** METHOD-01 and pilot annotation, supported by UAT-01 recruitment.
+**Report:** Dataset / Annotation / Evaluation Methodology.
+
+**Acceptance criteria:**
+
+- Separate publication tags, staff expertise and specification-to-staff relevance;
+  define inclusion, granularity and sampling rules for each.
+- Pilot instructions; record annotators, disagreement resolution and agreement
+  where appropriate. AI-generated labels are not independent human ground truth.
+- Freeze development/test separation before final evaluation; do not tune on
+  test examples or invent a training split when no training occurs.
+- Define exact/semantic matching, threshold selection, duplicate/many-to-one
+  handling, micro/macro aggregation and per-document metrics. User acceptance,
+  semantic coverage and strict accuracy are different measurements.
+- Save dataset version, model/revision, prompts, parameters, seeds and run dates;
+  report sample size, uncertainty and study limitations.
+
+#### [ ] NLP-03 - Measure the Contribution of LLM Normalization
+
+**Status:** Partial; extraction-only/full-pipeline evaluation tooling exists.
+**Depends on:** NLP-01. **Source:** Panel 2.
+**Report:** Ablation / Error Analysis / Threats to Validity.
+
+**Acceptance criteria:**
+
+- Compare extraction-only with extraction plus LLM on identical frozen examples;
+  preserve predictions and report improvements and regressions.
+- Explain vocabulary normalization separately from unsupported expertise inference.
+- Analyze missing abstracts, source coverage, collaborative publications, label
+  granularity, LLM errors and human disagreement using actual observed cases.
+- Treat unmatched self-declared tags as requiring review, not proven discoveries.
+- Separate fixes from limitations and preserve reproducible run settings.
+
+#### [ ] NLP-02 - Compare LLM Providers Fairly
+
+**Status:** Partial; preliminary runs exist but do not support a cross-provider
+quality conclusion. **Depends on:** NLP-01 and successful small API smoke checks.
+**Report:** Model Selection / Comparative Evaluation.
+
+**Acceptance criteria:**
+
+- Resolve invocation failures before comparing quality; check current official
+  model/API documentation and pricing when conducting the study.
+- Compare DeepSeek and selected alternatives with the same data, prompts,
+  temperature, output requirements and retry rules; disclose provider differences.
+- Report quality, parse success, API failures, p50/p95 latency and measured or
+  explicitly estimated cost separately. API failures are not proof of poor NLP quality.
+- Choose a provider from observed trade-offs and fallback behavior, not a
+  pre-written conclusion that DeepSeek must win.
+- Preserve versions, prompts, dates and raw metadata without secrets; correct
+  unsupported claims in docs/LLM_EVALUATION.md and affected evaluation descriptions.
+
+#### [ ] EMBED-01 - Confirm the Shared Embedding Model Is Good Enough
+
+**Status:** Pending formal evaluation; the shared model is used already.
+**Depends on:** NLP-01 protocol and preliminary MAP-01 examples.
+**Report:** Embedding Selection / Evaluation / Limitations.
+
+**Acceptance criteria:**
+
+- Prepare a small human-judged set, approximately 30-50 examples as a planning
+  target: expertise pairs and course/grant-to-expertise pairs, including clear
+  matches, difficult related cases and unrelated pairs.
+- Check the current all-MiniLM-L6-v2 baseline; optionally compare at most one
+  justified candidate on identical data. Analyze ranking/similarity errors.
+- Include administrator-reviewed topic/capability examples if making UC-15
+  embedding claims. UC-16 currently has no embedding or alignment task.
+- Freeze an adequate model, revision, input limits and data version for final
+  MAP-01 runs; do not fine-tune by default.
+- If replacement is evidence-backed, document a data-preserving one-time
+  regeneration of affected embeddings/reports; do not build online model switching.
+
+### Phase 4 - Validate Decisions and User Acceptance
+
+#### [ ] MAP-01 - Evaluate Course/Grant Matching
+
+**Status:** Partial; ranking exists, labelled evaluation remains. **Depends on:** DOCREP-01, NLP-01 and EMBED-01 for final runs; prepare preliminary examples earlier.
+
+**Goal:** demonstrate that UC-14 ranking is meaningful rather than only runnable.
+
+**Acceptance criteria:**
+
+- Before evaluating weights, use DOCREP-01 to remove repeated/administrative
+  noise, retain title, duties/objectives, requirements, and technical topics,
+  and represent long specifications as administrator-selected, token-bounded
+  sections so the model does not silently judge only a truncated prefix.
+- Create a small labelled set of specifications and relevant staff/expertise.
+- Select ranking metrics appropriate to the task (for example Precision@K,
+  Recall@K, MRR, or nDCG) and justify them.
+- Evaluate the existing 0.7 cosine / 0.3 spreading weights and threshold without
+  tuning on the final test examples.
+- Record baseline results and only change weights when evidence supports it.
+- Keep the current best-tag staff score unless labelled errors show that a
+  staff-profile representation materially improves ranking; do not add a second
+  scoring architecture speculatively.
+- Add deterministic scoring regression tests and update the FYP evaluation text.
+
+#### [ ] BENCH-03 - Validate Gap Analytics and Decide Whether to Combine Sources
+
+**Status:** Partial; Global-only priority generation exists; human validation remains. **Depends on:** BENCH-02 and supervisor decisions recorded in
+the REVIEW-02 task in this README. A future
+Peer alignment also depends on a new faculty-labelled validation task.
+
+**Current implementation (2026-10-20):** UC-17 selects the newest retained
+Global report, preserves its provenance and raw cluster distances, and produces
+a Global-only relative review-priority queue. Global weight is `1.0`; Peer is
+explicitly excluded with weight `0.0`. The result is a snapshot and its score is
+not a probability or validated gap-severity measure.
+
+The previous provisional 50/50 Global/Peer queue is superseded because the Peer
+input is now a descriptive curriculum overview and has no validated comparable
+score. Focused tests must preserve this exclusion and the missing-Global error.
+
+**Decision and validation still required:**
+
+- Ask whether the current view should retain the “Gap Analysis” name or be
+  renamed to “Global Coverage Priorities”.
+- Validate selected Global-topic relevance, cluster alignment plausibility, and
+  the faithfulness of any optional LLM explanation with administrators.
+- If Peer alignment is later approved and validated, ask whether sources should
+  remain side by side or receive a combined priority; add weights only after the
+  management decision and interpretation are documented.
+
+**FYP report update required when available:** replace the old 50/50 method with
+the current Global-only boundary and clearly mark any future combined method as
+proposed until stakeholder-approved and validated.
+
+#### [ ] UAT-02 - Collect and Analyze Staff and Management Feedback
+
+**Status:** Pending. **Depends on:** UAT-01, REVIEW-02 and stable reviewed workflows.
+**Report:** User Acceptance / Findings / Limitations.
+
+**Acceptance criteria:**
+
+- Academic participants accept, modify, reject or add tags with explanations.
+- Management participants review course/grant rankings, topic relevance, coverage,
+  priority usefulness and Peer readability.
+- Record task completion, assistance, confusion, errors and recovery. Report
+  actual sample counts/denominators and negative feedback.
+- Keep acceptance statistics separate from algorithm metrics; a small convenience
+  sample does not prove faculty-wide validity.
+- Record fixes and unresolved feedback. Keep identifiable responses private and
+  use redacted aggregate evidence in the report.
+
+### Phase 5 - Verify Recovery, Deployment and Faculty Workload
+
+#### [ ] SYNC-01 - Complete Queue Recovery and Operations Validation
+
+**Goal:** validate the durable sync behavior under realistic failures.
+
+**Acceptance criteria:**
+
+- Test concurrent duplicate submissions against the PostgreSQL constraint.
+- Test worker failure/redelivery and ensure a job cannot silently remain running
+  forever; define a simple stale-job recovery policy if needed.
+- Verify manual, first-login, administrator, and quarterly triggers use the same
+  path and progress states.
+- Document worker/Beat restart and failure-diagnosis commands.
+- Do not add another queue, SSE, or WebSocket transport.
+**Status:** Partial; queue/deduplication exist, operational evidence remains.
+**Depends on:** DESIGN-01 workload. **Report:** UC-8/12 / Concurrency / Performance.
+
+**Additional supervisor/panel acceptance criteria:**
+
+- Test different users concurrently as well as repeated submissions by one user;
+  ensure status and results cannot cross between users.
+- Repeat an unchanged-profile sync and inspect publication/tag changes and costly
+  calls. DOI filtering happens after fetch; skipping NLP is not incremental fetching.
+- Measure fetch, extraction, LLM and persistence time for first/repeat sync and
+  larger publication histories; distinguish queue wait from processing time.
+- Explain API-bound batch delay with measurements and fix only proven redundant
+  work, preserving finite timeouts and bounded retries.
+
+#### [ ] DEPLOY-01 - Create a Reproducible Faculty-Pilot Deployment
+
+**Status:** Partial. **Report:** Deployment / Recovery / Operational Limitations.
+
+**FYP minimum (P0):** demonstrate reproducible Linux/Docker startup, migration,
+API/frontend/worker/Beat connectivity and a queued job; retain commands/results
+for PERF-02. A public endpoint is not required solely to answer the panel.
+
+**Pilot gates (P1):** complete HTTPS, restore, rollback and the remaining criteria
+below before checking the whole task complete. PERF-03 tuning is conditional on
+measurements, not a mandatory infrastructure expansion.
+
+**Acceptance criteria:**
+
+- Provide a Linux/Docker deployment for frontend, API, worker, Beat, Redis, and
+  PostgreSQL with secrets supplied outside version control.
+- Run exactly one Beat scheduler and document worker scaling.
+- Add health checks, structured logs, backup/restore instructions, and database
+  migration procedure.
+- Document HTTPS/reverse-proxy configuration and a rollback procedure.
+- Call it production-ready only after QA, security, backup restore, and load
+  targets have been demonstrated.
+
+**Partially implemented 2026-10-18:** `deploy/compose.yaml` packages PostgreSQL, persistent
+Redis, a one-shot Alembic migration, FastAPI, scalable Celery workers, exactly
+one Beat scheduler, the built React/Nginx frontend, and Caddy HTTPS on one Linux
+host. It includes service health checks, JSON application/access logs with
+rotation, externalized secrets, persistent data/model-cache volumes, guarded
+backup/restore scripts, and documented migration, diagnosis, scaling, update,
+rollback, and shutdown procedures in `docs/DEPLOYMENT.md`. This is a faculty-
+pilot/UAT package. Live HTTPS deployment, a restore drill, QA-01, SYNC-01, and
+PERF-02/03 evidence remain outstanding, so the project is not described as
+production-ready.
+
+When the FYP report is restored, update Deployment Architecture, Operational
+Recovery, Security Limitations, and Performance Evaluation with the single-host
+pilot topology, one-Beat invariant, secrets boundary, health/logging behavior,
+backup/rollback procedure, and remaining evidence gates.
+
+Compose configuration parsing passes, but a real Linux image build, HTTPS
+launch, migration run, and restore drill are still required before this task can
+be checked complete.
+
+#### [ ] PERF-02 - Establish a Load-Test Baseline
+
+**Status:** Pending; minimum measured baseline is P0 for Panel 1. **Depends on:** DESIGN-01 targets, PERF-01, a runnable DEPLOY-01 environment and focused smoke checks. Final QA-01 follows later.
+
+**Acceptance criteria:**
+
+- Seed a documented realistic faculty dataset with no real personal data.
+- Test normal browsing/search and separately test expensive job submission.
+- Record throughput, p50/p95 latency, error rate, database pool waits, and worker
+  queue depth using a small reproducible scenario.
+- Define faculty-pilot targets before changing configuration.
+- Commit the scenario/configuration, not generated large result files.
+
+#### [ ] PERF-03 - Tune Only the Bottleneck Found by PERF-02
+
+**Status:** Pending and conditional on PERF-02 measurements or public-access requirements. Record a justified deferral if no tuning is needed.
+
+**Acceptance criteria:**
+
+- Prefer query/index improvements first.
+- Tune connection pool and worker concurrency within PostgreSQL/server limits.
+- Add a narrow Redis cache only if repeated reads remain a measured bottleneck;
+  document key, TTL, invalidation, and Redis-down fallback.
+- Add rate limiting first to login/reset, sync, uploads, and expensive AI or
+  benchmarking endpoints when preparing public access.
+- Record before/after evidence. Do not add Kubernetes, Kafka, Redis Sentinel,
+  read replicas, or microservices for the current FYP.
+
+### Phase 6 - Close Acceptance, Documentation and Demonstration
+
+#### [ ] QA-01 - Critical End-to-End Acceptance Pass
+
+**Status:** Partial; focused tests exist, final acceptance remains. **Depends on:** feature/UAT fixes and SYNC-01; retain phase-5 evidence.
+
+**Goal:** verify the implemented UC-1 to UC-18 prototype as a user, not just by
+static inspection.
+
+**Acceptance criteria:**
+
+- Execute and record a concise manual acceptance checklist for registration,
+  approval, login, first/manual sync, profile maintenance, search, mapping,
+  benchmarking, gap analysis, and export.
+- Add automated tests only for critical failures found during this pass.
+- Confirm database migrations from a clean database and frontend production
+  build.
+- Update every use-case status in this README from observed results.
+
+#### [ ] DOC-01 - Reconcile Scalability Documentation and FYP Report
+
+**Goal:** make documentation describe the implemented system.
+
+**Acceptance criteria:**
+
+- Replace synchronous/`BackgroundTasks` statements in
+  `docs/SCALABILITY_STRATEGY.md` with the current Redis/Celery design.
+- Correct the explanation of async database connection waiting: awaiting a pool
+  connection yields the event loop; the risks are request latency, pool timeout,
+  backlog, and database connection limits, not a traditional thread being held.
+- Separate implemented behavior, proposed pilot work, and future scale work.
+- Remove arbitrary pool/cache claims until measurements exist.
+- When the report file is restored, update architecture, UC-3/8/12 flows,
+  concurrency, benchmarking source/method, limitations, and evaluation sections.
+**Status:** Partial; README organization is updated, other documents/report still
+need reconciliation. Updating this checklist does not complete those edits.
+
+**Additional acceptance criteria:**
+
+- Incorporate LIT-01 into Related Work; DESIGN-01 into Requirements/System Design;
+  METHOD-01 into NLP/Implementation; NLP-01/02/03, EMBED-01, MAP-01 and UAT-02
+  into Evaluation and Threats to Validity.
+- Align descriptive Peer behavior, Global-only priorities, UI changes, provenance
+  and faculty-wide directory permissions across documents.
+- Separate expectations, old results and new observations; correct unsupported
+  provider-quality and unmatched-tag discovery claims.
+- Verify source/API terms and price statements against current official sources
+  when revising those claims.
+- Obtain the absent FYP report source; until available retain these named report
+  sections as the handoff instead of claiming the report was edited.
+
+#### [ ] DEMO-01 - Prepare a Clean Local Demonstration Dataset
+
+**Depends on:** QA-01 and DOC-01. Run this only as the final preparation step
+before the FYP demonstration, after normal development data is no longer needed.
+
+**Goal:** provide a small local graphical utility that replaces inconsistent
+development records with a deliberate demo dataset without requiring the user
+to register and approve each academic account manually.
+
+**Acceptance criteria:**
+
+- Build a local-only Tkinter window with separate fields for one staff name,
+  ORCID ID, department, and a shared password for the session.
+- Validate ORCID format/checksum and duplicate ORCID/name rows before making any
+  database change. Do not commit staff names, ORCID IDs, generated credentials,
+  or exported real data to the repository.
+- Continue the confirmed local login convention
+  `academic_staff[N]@um.edu.my` from the highest preserved number. Create
+  academic-staff accounts directly in `active` state for this demo-only
+  workflow, without sending registration or approval notifications.
+- Reuse the application's password hashing, SQLAlchemy models, and existing
+  durable `SyncJob`/Celery enqueue path. Do not call the harvesting service
+  directly or create a second synchronization mechanism. Show enqueue success or
+  failure for each created account.
+- Provide a destructive reset action that is disabled outside an explicitly
+  configured local/development environment. Before it runs, display the resolved
+  database target, all accounts that would be removed, and every non-academic
+  account selected to remain; require typed confirmation and make
+  a timestamped backup/export.
+- In one transaction, remove the other user-owned/demo analytical data and stale
+  benchmark/mapping results while preserving all faculty-administrator accounts
+  and required schema. Report what was removed.
+- Keep reset and staff entry in separate GUI tabs so the user can preview and
+  validate entries without deleting data. Make reruns detect existing name and
+  ORCID conflicts rather than silently duplicating staff.
+- After reset/import, run a focused demo-readiness check: retained administrator
+  login, expected staff count, one queued/successful sync per imported ORCID, and
+  no unexpected pending accounts. Record the commands and recovery steps.
+- This utility is developer/demo tooling, not an administrator-facing production
+  feature and not part of the normal UC-1/UC-2 registration contract.
+
+**Partially implemented 2026-10-19:** `python -m app.tools.demo_accounts` opens
+a Tkinter window with one-person input fields, a reviewable pending list, a
+shared hidden password, queue results, and a separate reset-preview tab. The
+Windows launcher `backend/launch_demo_accounts_gui.cmd` opens the same window
+by double-click; existing CLI commands remain available. The tool validates ORCID checksums and
+session/database duplicates, assigns the existing incrementing
+`academic_staff[N]@um.edu.my` login format, preserves faculty administrators,
+and requires a `pg_dump` backup plus exact confirmation before reset. Account
+creation reuses the durable synchronization queue. See `docs/DEPLOYMENT.md`.
+The local reset has not yet been executed, staff have not yet been entered, and
+the post-sync readiness check remains outstanding.
+
+When the FYP report is restored, document this only as local demonstration-data
+tooling in the Implementation/Test Data Preparation section; it is not a new
+administrator use case or a production bulk-account interface.
+
+#### [ ] VIVA-01 - Prepare the Demonstration and Panel Responses
+
+**Status:** Pending. **Depends on:** QA-01, DOC-01, DEMO-01.
+**Report:** final presentation / demo checklist.
+
+**Acceptance criteria:**
+
+- Rehearse academic/management flows using reviewed data; prepare fallback
+  recordings/screenshots for unavailable external services.
+- Prepare Panel 1 answers on related work, design/requirements, AI-assisted
+  development versus runtime AI, deployment limits and measured concurrency.
+- Prepare Panel 2 answers on model roles, aggregation, gold labels, ablation,
+  provider choice, embeddings, ranking results and limitations.
+- Link claims to actual evidence. Coverage is not trend prediction, priorities
+  are not proven gaps, and prototype packaging is not production readiness.
+- Close REVIEW-01 with evidence/limitations and prepare the final supervisor handoff.
+
+### Recorded Completed Implementation
+
+These checkboxes retain previous implementation records, not new verification.
+BENCH-02 still needs BENCH-03/UAT-02 human review; PEER-01 needs PEER-02 input
+validation. Historical references to Peer scoring describe a superseded
+experiment, not current UC-16. Do not reopen completed work without a regression
+or changed requirement.
 
 #### [x] BENCH-01 - Correct the Internal Expertise Representation
 
@@ -728,169 +1352,13 @@ as an audit trail of the superseded experiment; they must not be cited as
 validation of the current overview or a future Peer alignment method.
 
 The next product/research decision is intentionally deferred to
-`SUPERVISOR_MEETING_TALKING_POINTS.md`. If course-level alignment is approved, create a new
+the REVIEW-02 task in this README. If course-level alignment is approved, create a new
 faculty-labelled evaluation task using administrator-confirmed course/module
 units. Do not reactivate the previous chunk-to-nearest-staff thresholds.
 
 When the FYP report is restored, revise UC-16, Benchmarking Methodology,
 Evaluation, Limitations, database design, and UI figures to distinguish the
 superseded experiment from the implemented descriptive overview.
-
-#### [ ] EMBED-01 - Confirm the Shared Embedding Model Is Good Enough
-
-**Depends on:** DOCREP-01 and MAP-01 UAT examples; a future Peer alignment would
-need its own approved examples.
-
-**Goal:** make one small, human-grounded model decision for the active embedded
-matching/coverage use cases. UC-16 currently performs no embedding. This task is
-not a model-tuning research project and does not seek a universally best model.
-
-**Acceptance criteria:**
-
-- Prepare approximately 30-50 human-judged examples across expertise-tag pairs,
-  cleaned course/grant text-to-tag pairs, and cleaned peer-segment-to-tag pairs,
-  including clear matches, difficult related pairs, and unrelated pairs.
-- Include a small set of peer segments labelled **covered**, **partially
-  covered**, or **candidate gap** by the student and, where practical, reviewed
-  by the supervisor or a faculty stakeholder.
-- Evaluate the existing `all-MiniLM-L6-v2` baseline with simple similarity,
-  ranking, and error-review results. Optionally compare at most one
-  domain-oriented candidate under the same examples and conditions; do not
-  fine-tune a model unless the baseline clearly fails and the FYP scope changes.
-- Keep the current model when it is accurate enough for human-assisted review.
-  Record the selected model name, exact revision, input limit, dataset version,
-  and decision rationale in the evaluation document.
-- Freeze the selected model for the remaining FYP implementation. If the
-  evaluation selects a different model before the pilot, perform and document a
-  one-time regeneration of affected embeddings and reports. Do not build online
-  model switching, dual-version storage, or a general migration platform.
-
-#### [ ] BENCH-03 - Validate Gap Analytics and Decide Whether to Combine Sources
-
-**Depends on:** BENCH-02 and the supervisor decisions recorded in
-`SUPERVISOR_MEETING_TALKING_POINTS.md`. A future
-Peer alignment also depends on a new faculty-labelled validation task.
-
-**Current implementation (2026-10-20):** UC-17 selects the newest retained
-Global report, preserves its provenance and raw cluster distances, and produces
-a Global-only relative review-priority queue. Global weight is `1.0`; Peer is
-explicitly excluded with weight `0.0`. The result is a snapshot and its score is
-not a probability or validated gap-severity measure.
-
-The previous provisional 50/50 Global/Peer queue is superseded because the Peer
-input is now a descriptive curriculum overview and has no validated comparable
-score. Focused tests must preserve this exclusion and the missing-Global error.
-
-**Decision and validation still required:**
-
-- Ask whether the current view should retain the “Gap Analysis” name or be
-  renamed to “Global Coverage Priorities”.
-- Validate selected Global-topic relevance, cluster alignment plausibility, and
-  the faithfulness of any optional LLM explanation with administrators.
-- If Peer alignment is later approved and validated, ask whether sources should
-  remain side by side or receive a combined priority; add weights only after the
-  management decision and interpretation are documented.
-
-**FYP report update required when available:** replace the old 50/50 method with
-the current Global-only boundary and clearly mark any future combined method as
-proposed until stakeholder-approved and validated.
-
-#### [ ] MAP-01 - Evaluate Course/Grant Matching
-
-**Depends on:** DOCREP-01.
-
-**Goal:** demonstrate that UC-14 ranking is meaningful rather than only runnable.
-
-**Acceptance criteria:**
-
-- Before evaluating weights, use DOCREP-01 to remove repeated/administrative
-  noise, retain title, duties/objectives, requirements, and technical topics,
-  and represent long specifications as administrator-selected, token-bounded
-  sections so the model does not silently judge only a truncated prefix.
-- Create a small labelled set of specifications and relevant staff/expertise.
-- Select ranking metrics appropriate to the task (for example Precision@K,
-  Recall@K, MRR, or nDCG) and justify them.
-- Evaluate the existing 0.7 cosine / 0.3 spreading weights and threshold without
-  tuning on the final test examples.
-- Record baseline results and only change weights when evidence supports it.
-- Keep the current best-tag staff score unless labelled errors show that a
-  staff-profile representation materially improves ranking; do not add a second
-  scoring architecture speculatively.
-- Add deterministic scoring regression tests and update the FYP evaluation text.
-
-#### [ ] QA-01 - Critical End-to-End Acceptance Pass
-
-**Goal:** verify the implemented UC-1 to UC-18 prototype as a user, not just by
-static inspection.
-
-**Acceptance criteria:**
-
-- Execute and record a concise manual acceptance checklist for registration,
-  approval, login, first/manual sync, profile maintenance, search, mapping,
-  benchmarking, gap analysis, and export.
-- Add automated tests only for critical failures found during this pass.
-- Confirm database migrations from a clean database and frontend production
-  build.
-- Update every use-case status in this README from observed results.
-
-#### [ ] DEMO-01 - Prepare a Clean Local Demonstration Dataset
-
-**Depends on:** QA-01 and DOC-01. Run this only as the final preparation step
-before the FYP demonstration, after normal development data is no longer needed.
-
-**Goal:** provide a small local graphical utility that replaces inconsistent
-development records with a deliberate demo dataset without requiring the user
-to register and approve each academic account manually.
-
-**Acceptance criteria:**
-
-- Build a local-only Tkinter window with separate fields for one staff name,
-  ORCID ID, department, and a shared password for the session.
-- Validate ORCID format/checksum and duplicate ORCID/name rows before making any
-  database change. Do not commit staff names, ORCID IDs, generated credentials,
-  or exported real data to the repository.
-- Continue the confirmed local login convention
-  `academic_staff[N]@um.edu.my` from the highest preserved number. Create
-  academic-staff accounts directly in `active` state for this demo-only
-  workflow, without sending registration or approval notifications.
-- Reuse the application's password hashing, SQLAlchemy models, and existing
-  durable `SyncJob`/Celery enqueue path. Do not call the harvesting service
-  directly or create a second synchronization mechanism. Show enqueue success or
-  failure for each created account.
-- Provide a destructive reset action that is disabled outside an explicitly
-  configured local/development environment. Before it runs, display the resolved
-  database target, all accounts that would be removed, and every non-academic
-  account selected to remain; require typed confirmation and make
-  a timestamped backup/export.
-- In one transaction, remove the other user-owned/demo analytical data and stale
-  benchmark/mapping results while preserving all faculty-administrator accounts
-  and required schema. Report what was removed.
-- Keep reset and staff entry in separate GUI tabs so the user can preview and
-  validate entries without deleting data. Make reruns detect existing name and
-  ORCID conflicts rather than silently duplicating staff.
-- After reset/import, run a focused demo-readiness check: retained administrator
-  login, expected staff count, one queued/successful sync per imported ORCID, and
-  no unexpected pending accounts. Record the commands and recovery steps.
-- This utility is developer/demo tooling, not an administrator-facing production
-  feature and not part of the normal UC-1/UC-2 registration contract.
-
-**Partially implemented 2026-10-19:** `python -m app.tools.demo_accounts` opens
-a Tkinter window with one-person input fields, a reviewable pending list, a
-shared hidden password, queue results, and a separate reset-preview tab. The
-Windows launcher `backend/launch_demo_accounts_gui.cmd` opens the same window
-by double-click; existing CLI commands remain available. The tool validates ORCID checksums and
-session/database duplicates, assigns the existing incrementing
-`academic_staff[N]@um.edu.my` login format, preserves faculty administrators,
-and requires a `pg_dump` backup plus exact confirmation before reset. Account
-creation reuses the durable synchronization queue. See `docs/DEPLOYMENT.md`.
-The local reset has not yet been executed, staff have not yet been entered, and
-the post-sync readiness check remains outstanding.
-
-When the FYP report is restored, document this only as local demonstration-data
-tooling in the Implementation/Test Data Preparation section; it is not a new
-administrator use case or a production bulk-account interface.
-
-### P1 - Essential Engineering Before a Faculty Pilot
 
 #### [x] PERF-01 - Move Staff Search to SQL and Add Pagination
 
@@ -947,20 +1415,6 @@ When the FYP report is restored, update its Security Design / Authentication
 and Password Recovery section, File Upload Validation section, and Security
 Limitations section with these implemented controls and their prototype scope.
 
-#### [ ] SYNC-01 - Complete Queue Recovery and Operations Validation
-
-**Goal:** validate the durable sync behavior under realistic failures.
-
-**Acceptance criteria:**
-
-- Test concurrent duplicate submissions against the PostgreSQL constraint.
-- Test worker failure/redelivery and ensure a job cannot silently remain running
-  forever; define a simple stale-job recovery policy if needed.
-- Verify manual, first-login, administrator, and quarterly triggers use the same
-  path and progress states.
-- Document worker/Beat restart and failure-diagnosis commands.
-- Do not add another queue, SSE, or WebSocket transport.
-
 #### [x] ARCH-01 - Targeted Route/Service Cleanup
 
 **Goal:** improve maintainability after core behavior is stable.
@@ -985,108 +1439,7 @@ verify that the extracted renderer still produces a PDF. No database, frontend,
 or use-case behavior changed, so no migration or FYP report content update is
 required for this internal maintainability refactor.
 
-#### [ ] DOC-01 - Reconcile Scalability Documentation and FYP Report
-
-**Goal:** make documentation describe the implemented system.
-
-**Acceptance criteria:**
-
-- Replace synchronous/`BackgroundTasks` statements in
-  `docs/SCALABILITY_STRATEGY.md` with the current Redis/Celery design.
-- Correct the explanation of async database connection waiting: awaiting a pool
-  connection yields the event loop; the risks are request latency, pool timeout,
-  backlog, and database connection limits, not a traditional thread being held.
-- Separate implemented behavior, proposed pilot work, and future scale work.
-- Remove arbitrary pool/cache claims until measurements exist.
-- When the report file is restored, update architecture, UC-3/8/12 flows,
-  concurrency, benchmarking source/method, limitations, and evaluation sections.
-
-### P2 - Evidence-Based Production Preparation
-
-#### [ ] PERF-02 - Establish a Load-Test Baseline
-
-**Depends on:** PERF-01 and QA-01.
-
-**Acceptance criteria:**
-
-- Seed a documented realistic faculty dataset with no real personal data.
-- Test normal browsing/search and separately test expensive job submission.
-- Record throughput, p50/p95 latency, error rate, database pool waits, and worker
-  queue depth using a small reproducible scenario.
-- Define faculty-pilot targets before changing configuration.
-- Commit the scenario/configuration, not generated large result files.
-
-#### [ ] PERF-03 - Tune Only the Bottleneck Found by PERF-02
-
-**Acceptance criteria:**
-
-- Prefer query/index improvements first.
-- Tune connection pool and worker concurrency within PostgreSQL/server limits.
-- Add a narrow Redis cache only if repeated reads remain a measured bottleneck;
-  document key, TTL, invalidation, and Redis-down fallback.
-- Add rate limiting first to login/reset, sync, uploads, and expensive AI or
-  benchmarking endpoints when preparing public access.
-- Record before/after evidence. Do not add Kubernetes, Kafka, Redis Sentinel,
-  read replicas, or microservices for the current FYP.
-
-#### [ ] DEPLOY-01 - Create a Reproducible Faculty-Pilot Deployment
-
-**Acceptance criteria:**
-
-- Provide a Linux/Docker deployment for frontend, API, worker, Beat, Redis, and
-  PostgreSQL with secrets supplied outside version control.
-- Run exactly one Beat scheduler and document worker scaling.
-- Add health checks, structured logs, backup/restore instructions, and database
-  migration procedure.
-- Document HTTPS/reverse-proxy configuration and a rollback procedure.
-- Call it production-ready only after QA, security, backup restore, and load
-  targets have been demonstrated.
-
-**Partially implemented 2026-10-18:** `deploy/compose.yaml` packages PostgreSQL, persistent
-Redis, a one-shot Alembic migration, FastAPI, scalable Celery workers, exactly
-one Beat scheduler, the built React/Nginx frontend, and Caddy HTTPS on one Linux
-host. It includes service health checks, JSON application/access logs with
-rotation, externalized secrets, persistent data/model-cache volumes, guarded
-backup/restore scripts, and documented migration, diagnosis, scaling, update,
-rollback, and shutdown procedures in `docs/DEPLOYMENT.md`. This is a faculty-
-pilot/UAT package. Live HTTPS deployment, a restore drill, QA-01, SYNC-01, and
-PERF-02/03 evidence remain outstanding, so the project is not described as
-production-ready.
-
-When the FYP report is restored, update Deployment Architecture, Operational
-Recovery, Security Limitations, and Performance Evaluation with the single-host
-pilot topology, one-Beat invariant, secrets boundary, health/logging behavior,
-backup/rollback procedure, and remaining evidence gates.
-
-Compose configuration parsing passes, but a real Linux image build, HTTPS
-launch, migration run, and restore drill are still required before this task can
-be checked complete.
-
-### Research and Publication Track (After Core FYP Completion)
-
-#### [ ] NLP-01 - Repair and Freeze the Golden-Set Evaluation Protocol
-
-**Acceptance criteria:**
-
-- Confirm annotation unit, inclusion rules, train/dev/test separation, and
-  inter-annotator process.
-- Report exact and semantic matching without allowing soft matching to hide label
-  quality problems.
-- Include micro/macro precision, recall, F1, per-document behavior, uncertainty,
-  and reproducible model/version settings where appropriate.
-- Prevent evaluation-set leakage during parameter tuning.
-
-#### [ ] NLP-02 - Compare LLM Providers Fairly
-
-**Depends on:** NLP-01.
-
-**Acceptance criteria:**
-
-- Run DeepSeek and selected alternatives using the same inputs, prompt,
-  temperature, output schema, retry policy, and evaluation set.
-- Compare task quality, parse success, latency, cost, and failure categories.
-- Explain provider selection from measured trade-offs, not brand preference.
-- Preserve raw run metadata without committing provider secrets.
+### Future Research After Core FYP Completion
 
 #### [ ] RESEARCH-01 - Define a Publishable Research Question
 
@@ -1241,12 +1594,11 @@ backend during local development.
 
 ## Verification
 
-Run focused tests during development and the broader checks before completing a
-cross-layer task:
+Run only checks relevant to changed layers. Use directly affected test files; run Alembic checks only for schema/model changes and frontend builds only for frontend source or client-facing contract changes. Documentation-only changes need neither. The commands below are references:
 
 ```powershell
 # From backend with .venv active
-python -m pytest
+python -m pytest tests/<directly_affected_test_file>.py
 alembic check
 
 # From frontend
@@ -1268,9 +1620,7 @@ Current focused automated tests:
   mapping PDF service rendering.
 - `test_internal_expertise.py`: BENCH-01 weighting, evidence filtering, empty
   data, per-staff observations, and deterministic input/vector alignment.
-- `test_combined_gap_analysis.py`: BENCH-03 within-source ranking, provisional
-  source weighting, provenance retention, missing-source messaging, and
-  interpretation-boundary regressions.
+- test_combined_gap_analysis.py: Global-only priority ranking, Peer exclusion, provenance retention, missing-Global handling and interpretation boundaries.
 
 Verification completed on **2026-10-06**:
 
@@ -1310,8 +1660,7 @@ BENCH-01 verification completed on **2026-10-08**:
 - frontend: not built because no frontend source or client-facing API contract
   changed.
 
-Re-run these commands rather than assuming the snapshot remains true after later
-changes.
+These dated records are historical, not current runtime guarantees. Run directly affected checks after relevant changes; do not repeat passed checks without a new change or unresolved concern.
 
 The scripts in `backend/evaluation/` are research evaluation tools. They do not
 replace software unit/integration tests.
