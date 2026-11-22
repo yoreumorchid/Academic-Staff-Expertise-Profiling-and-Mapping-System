@@ -2,7 +2,34 @@
 
 This directory contains reproducible evaluation scripts to measure the reliability of this system. Each script produces a Markdown report and a companion JSON file under `reports/`.
 
+For the 2026-11-14 staff pilot, start with
+[Staff Review Protocol](STAFF_REVIEW_PROTOCOL.md). It uses fresh external
+publications, records stage timing and separates human accuracy from acceptance.
+`scripts/collect_staff_review.py` writes private JSON snapshots and predictions
+under an explicitly supplied new output directory, without database access.
+Do not use `build_gold_set.py` or `eval_staff_tags.py --user-id` for this pilot.
+The older tools/results below are not evidence of completed human validation;
+unmatched "discovery tags" remain unconfirmed candidates. Peer coverage
+calibration below is a superseded experiment, not current UC-16 behavior.
+
 ---
+
+## Metric-version warning
+
+`eval_nlp.py` now emits metric version 2: one-to-one semantic matching,
+document-macro F1, pooled-micro counts, and empty predictions for failed LLM
+normalization. See [the draft gold protocol](GOLD_PROTOCOL.md). Historical
+reports are unchanged; their scores must not be compared directly with v2.
+`eval_llm.py` still uses legacy matching and needs alignment before formal
+provider comparison. Existing annotation files are development evidence, not
+independently validated human ground truth.
+
+## Current evidence documents
+
+- [Related systems and methods](RELATED_WORK.md): LIT-01.
+- [Actual pipeline and model responsibilities](PIPELINE_METHOD.md): METHOD-01.
+- [Requirements, architecture and proposed workload](../../docs/DESIGN_TRACEABILITY.md): DESIGN-01.
+- [Separate successful paging follow-up](reports/staff_review_followup_20261114.md): seven complete review packets; human results pending.
 
 ## Quick Start
 

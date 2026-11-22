@@ -61,6 +61,7 @@ class InternalExpertiseDataset:
     total_departments: int
     department_by_user: dict[Hashable, str]
     area_labels_by_user: dict[Hashable, tuple[str, ...]]
+    name_by_user: dict[Hashable, str]
 
 
 def build_staff_profiles(
@@ -254,7 +255,7 @@ async def load_internal_expertise(
         confidence = min(1.0, max(0.0, float(link.confidence or 0.0)))
         if link.validated or confidence >= DEFAULT_CONFIDENCE_THRESHOLD:
             area_sets[link.user_id].add(
-                link.tag.parent_label or link.tag.canonical_label
+                link.tag.canonical_label
             )
     evidence = [
         ExpertiseEvidence(
@@ -276,6 +277,7 @@ async def load_internal_expertise(
         department_by_user={
             link.user_id: link.user.department or "Not specified" for link in links
         },
+        name_by_user={link.user_id: link.user.full_name for link in links},
         area_labels_by_user={
             user_id: tuple(sorted(labels, key=str.casefold))
             for user_id, labels in area_sets.items()
@@ -285,12 +287,12 @@ async def load_internal_expertise(
 
 
 def summarize_internal_expertise(dataset: InternalExpertiseDataset) -> dict[str, object]:
-    """Build aggregate, privacy-conscious decision support for every signed-in user."""
+    """Build coverage and exact staff membership for every signed-in user."""
     users_by_area: dict[str, set[Hashable]] = defaultdict(set)
     departments_by_area: dict[str, Counter[str]] = defaultdict(Counter)
     for user_id, labels in dataset.area_labels_by_user.items():
         department = dataset.department_by_user.get(user_id, "Not specified")
-        for label in labels:
+        for label in set(labels):
             users_by_area[label].add(user_id)
             departments_by_area[label][department] += 1
 
@@ -303,7 +305,12 @@ def summarize_internal_expertise(dataset: InternalExpertiseDataset) -> dict[str,
                 "share": len(user_ids) / usable_count if usable_count else 0.0,
                 "department_count": len(departments_by_area[label]),
                 "departments": [
-                    {"name": name, "staff_count": count}
+                    {"name": name, "staff_count": count, "staff_names": [
+                        dataset.name_by_user[uid] for uid in sorted(
+                            (uid for uid in user_ids if dataset.department_by_user.get(uid, "Not specified") == name),
+                            key=lambda uid: (dataset.name_by_user[uid].casefold(), str(uid)),
+                        )
+                    ]}
                     for name, count in sorted(
                         departments_by_area[label].items(),
                         key=lambda pair: (-pair[1], pair[0].casefold()),
@@ -329,7 +336,7 @@ def summarize_internal_expertise(dataset: InternalExpertiseDataset) -> dict[str,
         "total_expertise_areas": len(areas),
         "areas": areas[:12],
         "methodology": {
-            "observation_unit": "unique active staff profiles linked to each parent expertise area",
+            "observation_unit": "unique active staff profiles linked to each canonical expertise tag",
             "inclusion_rule": "validated tags or generated tags meeting the confidence threshold",
             "confidence_threshold": DEFAULT_CONFIDENCE_THRESHOLD,
             "interpretation": (

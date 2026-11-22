@@ -73,9 +73,9 @@
 | **Triggering Event** | Actor successfully authenticates via the secure login interface. |
 | **Pre-condition** | Actor is logged into the system.  Actor has a valid role and portfolio assigned in the database. |
 | **Post-condition** | Actor is granted access to the specific functional modules defined by their portfolio.  Unauthorized modules are restricted from Actor's view.  |
-| **Flow of Events** | Actor completes the authentication process.  System retrieves Actor's role, portfolio, and dual-role status from the database.  System renders the global layout: System populates sidebar links for authorized modules (e.g., Gap Analytics, Course Mapping). System displays a global search bar and a switch view toggle for dual-role users on header. System directs an administrator to the Dashboard Overview, which displays directory totals plus profile-data coverage, the most represented expertise areas, their staff and department reach, and concise concentration/data-gap signals without requiring an external benchmark run. |
+| **Flow of Events** | Actor completes the authentication process.  System retrieves Actor's role, portfolio, and dual-role status from the database.  System renders the global layout: System populates sidebar links for authorized modules (e.g., Gap Analytics, Course Mapping). System displays a global search bar and a switch view toggle for dual-role users on header. System directs an administrator to the Dashboard Overview, which displays coverage of canonical expertise tags by department and the staff behind them, without requiring an external benchmark run. It does not replace specific tags with their broader parent labels or interpret frequency as a staffing gap. |
 | **Alternative Flow \- Dual-Role View Switching** | **@Step 4** If Actor  is in Admin View and selects "Switch to Staff View," System renders the Expertise Management Portal for personal profile management. |
-| **Alternative Flow \- Return to Admin View**  | **@Step 4** If Actor is in Staff View and selects "Switch to Admin View," System shall redirect the user back to the Strategic Dashboard based on their portfolio.  |
+| **Alternative Flow \- Return to Admin View**  | **@Step 4** If Actor is in Staff View and selects "Switch to Admin View," System returns to the last visited administrator page in the current session, or Dashboard when none has been visited.  |
 | **Exception Flow \- Unauthorized Module Request** | **@Step 4** If Actor attempts to manually access a URL for a module outside their portfolio, System shall redirect Actor back to their designated dashboard and display a permission error.  |
 
 ### **UC-7 consult staff profiles**
@@ -99,10 +99,11 @@
 | **Triggering Event** | System detects the first successful login of an approved academic staff member or initiates a scheduled quarterly synchronization.  |
 | **Pre-condition** | Academic staff member has a verified 16-digit ORCID ID stored in the system.  Secure connection to ORCID and OpenAlex REST APIs is established.   |
 | **Post-condition** | AI-generated normalized expertise tags are successfully stored in the centralized Expertise Knowledge Database.  |
-| **Flow of Events** | System initiates a data harvesting request to Actor (ORCID API) using the staff member's ORCID ID. System retrieves the list of Digital Object Identifiers (DOIs) from Actor to establish publication history.  System utilizes the harvested DOIs to request and retrieve publication abstracts from the OpenAlex database.  System deploys the SciBERT NLP model to perform keyword extraction from the retrieved abstract texts.  System processes extracted keywords through a Large Language Model (LLM) for semantic refinement and data normalization.  System maps fragmented technical jargon to broader, standardized expertise domains to resolve terminology gaps.  System stores the final normalized expertise tags in the structured database.  |
-| **Alternative Flow** | No alternative flow for this use case. |
+| **Flow of Events** | System creates and commits a durable synchronization job, then enqueues it for Celery processing. The worker resolves the stored ORCID to an OpenAlex author (or reuses the cached author ID), retrieves author works through basic paging (100 per page, default cap 1,000), normalizes and deduplicates DOIs, and reconstructs available abstracts. It persists new publication metadata and processes up to 30 newest available new abstracts using SciBERT candidate extraction and batched LLM normalization. Final labels are embedded and persisted as unvalidated AI-generated expertise links. The UI polls durable progress and terminal status. |
+| **Alternative Flow** | If no OpenAlex author is resolved, the worker uses ORCID DOIs to retrieve OpenAlex works. Existing DOI records are skipped. No new papers with existing tags produces a no-new-data result; missing tags can be recovered from saved abstracts through the recovery path documented in `backend/evaluation/PIPELINE_METHOD.md`. |
 | **Exception Flow \- Abstract Retrieval Failure**  | **@Step 3** If OpenAlex does not contain the abstract text for a specific DOI, System flags the entry and triggers UC-9 to allow the staff member to manually supplement the data. |
 | **Exception Flow \- API Connection Timeout**  | **@Step 2** If the external academic database fails to respond, System logs the error and schedules a retry attempt after a predefined interval.  |
+
 
 ### **UC-9 supplement abstract**
 
@@ -153,7 +154,7 @@
 | **Flow of Events** | Actor accesses the synchronization interface. Actor selects the option to manually trigger an expertise data update.  System identifies the target profile(s) for synchronization based on Actor’s selection or portfolio permissions.  System initiates a connection to the ORCID and OpenAlex APIs to check for new publication metadata.  System triggers the automated profiling pipeline (UC-8) to harvest DOIs and reconstruct abstracts.  System processes new data through the NLP and LLM modules to generate refined expertise tags.  System updates the Expertise Knowledge Database and notifies Actor of the successful synchronization.  |
 | **Alternative Flow \- Automated Quarterly Sync**  | **@Step 1** System automatically triggers the synchronization process every three months without manual intervention to ensure institutional data remains current.  |
 | **Exception Flow \- No New Data Identified**  | **@Step 4** If the external databases indicate that no new publications have been added since the last synchronization:  System terminates the harvesting process.  System informs Actor that the expertise profile is already up to date.  |
-| **Exception Flow \- API Connection Failure**  | **@Step 4** If the connection to ORCID or OpenAlex times out or fails:  System logs the error and halts the synchronization.  System displays a notification to Actor explaining the connectivity issue and suggests a retry later.  |
+| **Exception Flow \- API Connection Failure**  | **@Step 4** Retryable provider failures retain the same queued job during up to two Celery retries (30/60-second backoff), keeping profile edits and duplicate submissions blocked. HTTP failures other than 408, 429 or 5xx are terminal. Exhausted retries or failure to publish a retry persist a failed result for the Actor; a later manual retry creates a new job. Successful no-new-data checks are terminal successes. |
 
 ### **UC-13 input course/grant specifications**
 
@@ -237,3 +238,51 @@
 | **Exception Flow \- Data Selection Overload**  | **@Step 4** If the selected professional records exceed the space constraints of the one-page layout, the system shall display a warning and prompt Actor to refine the selection to ensure the snapshot remains concise.  |
 | **Exception Flow \- Empty Profile Selection**  | **@Step 6** If Actor attempts to generate a CV without selecting any expertise tags or publications, the system shall prevent the export and prompt the Actor to include at least one data point.  |
 | **Exception Flow \- Staff Profile Has No Exportable Data** | **@Step 1** If the selected staff member has no expertise tags, publications, or academic-background records, System disables View One-page CV and explains that profile data must be added or synchronized first. |
+
+
+### UAT interface revision (2026-11-22)
+
+UC-1 uses a department dropdown: Artificial Intelligence, Computer System &
+Technology, Information System, Software Engineering, Multimedia Computing,
+and Data Science. Password requirements appear as live bullets. Field failures,
+including duplicate email/ORCID, appear under the relevant control.
+UC-6 uses Dashboard with an always-visible staff-by-expertise-and-department table; only dual-role
+accounts see My Academic Profile / Faculty Administration switching. Chart bars do not initiate an
+operation. UC-7 removes decorative first-tag ranking emphasis. UC-18 aligns
+selection mode, format and download controls. These interface changes await
+manual UAT; analytical formulas and authorization scope are unchanged.
+
+The 2026-11-22 follow-up removes redundant Dashboard headline metrics and Total.
+Each department cell lists the actual staff included in the area's count (three
+names initially, with expansion). The overview retains its signed-in access;
+public professional names are included as confirmed by the user. Dual-role view
+switching lives in the header and returns to the last visited page for that view
+in the current mounted session; shared Account Settings stays open. Password
+requirements use check/cross feedback in addition to color.
+
+UC-9 follow-up: publications needing an abstract are listed first; the existing
+publication-year order is preserved within missing/available groups. UC-11's
+introductory text explicitly includes custom-tag creation; validation status is
+shown once per tag. Profile history distinguishes new data from no-change runs
+using both text and color and labels the timestamp Finished Time.
+
+UC-7 search follow-up: All Fields uses case-insensitive substring matching across
+name, department, canonical expertise labels, and publication title/venue/DOI.
+Name and All Fields searches prioritize exact names, whole-word name matches,
+name substrings, then other matches; ties use name and ID for stable pagination.
+This is not a linguistic full-text search index. UC-9 additionally filters by
+All Publications, Missing Abstract and Abstract Available with a result count.
+Navigation follows profile maintenance then export for staff, and overview,
+staff discovery, matching, benchmarking/gap analysis, then account administration
+for administrators, retaining portfolio-based visibility.
+
+UC-6 display follow-up (2026-11-22): Dashboard again includes two overview totals:
+active academic staff (including dual-role staff) and distinct validated or
+confidence-qualified expertise tags across the full cohort. Info tips define
+the counts; the chart still presents only the top 12 tags. The table heading
+has additional spacing. UC-9/11 and dual-role switching retain their behavior
+with smaller controls, publication titles and validation badges.
+
+UC-6/11 presentation follow-up: the three Dashboard metric/chart information
+buttons are removed; counting rules remain unchanged. Validated status appears
+beside the tag name, while the action column retains only available actions.

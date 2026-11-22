@@ -1,41 +1,9 @@
-"""Study 1 — NLP tag-extraction precision / recall / F1 with ablation.
+"""Publication-level extraction evaluation, metric version 2.
 
-Runs the **same** publications through two pipelines:
-
-* ``scibert``     — :func:`app.services.nlp_pipeline.extract_keywords`
-* ``scibert_llm`` — SciBERT followed by
-                   :func:`app.services.llm_normalize.normalize_keywords`
-
-and compares both against ``datasets/gold_tags.jsonl``.
-
-Reports per-pipeline macro Precision@K, Recall@K, F1 (hard match) and
-F1 (soft match — token-set fuzzy ≥ 85). Writes a JSON + Markdown pair
-under ``reports/``.
-
-Database independence
----------------------
-The default run mode is **completely DB-independent**: the script reads
-the title + abstract text directly from ``gold_tags.jsonl`` and pipes
-them through the production NLP functions. It will run even with an
-empty ``publications`` table — perfect for the solo-developer phase
-where the gold set is curated by hand on Google Scholar / OpenAlex
-(see ``prepare_data.py``).
-
-The optional ``--emit-pairs`` side-mode DOES touch the DB (it samples
-20 existing users for Study 3 prep). Do not pass that flag until the
-DB has been seeded with real harvested data.
-
-Usage
------
-::
-
-    # Default (Top-10 metrics)
-    python -m evaluation.scripts.eval_nlp \
-        --gold evaluation/datasets/gold_tags.jsonl
-
-    # Stricter Top-5 metrics — recommended while gold set is small.
-    python -m evaluation.scripts.eval_nlp \
-        --gold evaluation/datasets/gold_tags.jsonl --k 5
+Exact and one-to-one semantic matching, document-macro and pooled-micro
+metrics. The legacy dataset and threshold are development evidence only.
+See evaluation/GOLD_PROTOCOL.md before conducting a final evaluation.
+Optional --emit-pairs writes predictions to CSV; it does not access the DB.
 """
 from __future__ import annotations
 
@@ -44,27 +12,20 @@ import asyncio
 import csv
 from dataclasses import dataclass, field
 from pathlib import Path
-from statistics import mean
 from typing import Sequence
 
+from app.core.config import get_settings
+from evaluation.scripts.tag_metrics import maximum_matches, summarize_counts
 from app.services.embeddings import cosine_similarity, embed_text
 from app.services.llm_normalize import normalize_keywords
 from app.services.nlp_pipeline import extract_keywords
 from evaluation.scripts._common import (
     canonicalise,
-    f1,
     jsonl_lines,
     write_report,
 )
 
-# Semantic soft-match threshold. 0.70 was tuned empirically on the
-# 27-paper development set: it accepts pairs like ("software-defined
-# networking", "software defined networks") and ("medical image
-# segmentation", "image segmentation") while still rejecting
-# cross-domain pairs such as ("computer vision", "natural language
-# processing"). Lower it if your gold tags use distinct surface forms
-# from what the LLM produces (e.g. "environmental governance" vs
-# "environmental policy"); raise it if false positives appear.
+# Legacy development threshold, not validated for the fresh staff pilot.
 SOFT_COSINE_THRESHOLD = 0.70
 
 
@@ -83,59 +44,33 @@ async def _embed_cached(tag: str) -> list[float]:
 @dataclass
 class PipelineScore:
     name: str
-    precisions: list[float] = field(default_factory=list)
-    recalls: list[float] = field(default_factory=list)
-    soft_precisions: list[float] = field(default_factory=list)
-    soft_recalls: list[float] = field(default_factory=list)
+    hard_counts: list[tuple[int, int, int]] = field(default_factory=list)
+    soft_counts: list[tuple[int, int, int]] = field(default_factory=list)
 
-    async def add(self, predicted: Sequence[str], gold: Sequence[str]) -> None:
-        p_set = sorted({canonicalise(t) for t in predicted if t})
-        g_set = sorted({canonicalise(t) for t in gold if t})
-        if not p_set and not g_set:
-            return
-
-        # ----- Hard match (exact string after canonicalisation) -----
-        p_lookup = set(p_set)
-        g_lookup = set(g_set)
-        tp_hard = len(p_lookup & g_lookup)
-        self.precisions.append(tp_hard / len(p_set) if p_set else 0.0)
-        self.recalls.append(tp_hard / len(g_set) if g_set else 0.0)
-
-        # ----- Soft match (semantic cosine over SciBERT embeddings) -----
-        # A predicted tag counts as a soft TP if ANY gold tag has cosine
-        # similarity >= SOFT_COSINE_THRESHOLD with it, and vice versa.
-        # This catches near-synonyms ("network engineering" ~
-        # "computer networks") that exact matching would miss.
+    async def add(self, predicted: Sequence[str], gold: Sequence[str]) -> dict:
+        p_set = sorted({value for t in predicted if (value := canonicalise(t))})
+        g_set = sorted({value for t in gold if (value := canonicalise(t))})
+        hard_tp = len(set(p_set) & set(g_set))
         p_vecs = [await _embed_cached(t) for t in p_set]
         g_vecs = [await _embed_cached(t) for t in g_set]
+        scores = [[1.0 if p == g else cosine_similarity(pv, gv)
+                   for g, gv in zip(g_set, g_vecs)] for p, pv in zip(p_set, p_vecs)]
+        soft_tp = maximum_matches(scores, SOFT_COSINE_THRESHOLD)
+        hard = (hard_tp, len(p_set), len(g_set))
+        soft = (soft_tp, len(p_set), len(g_set))
+        self.hard_counts.append(hard)
+        self.soft_counts.append(soft)
+        return {"hard": summarize_counts([hard]), "soft": summarize_counts([soft])}
 
-        soft_tp_p = sum(
-            1
-            for pv in p_vecs
-            if any(cosine_similarity(pv, gv) >= SOFT_COSINE_THRESHOLD for gv in g_vecs)
-        )
-        soft_tp_r = sum(
-            1
-            for gv in g_vecs
-            if any(cosine_similarity(gv, pv) >= SOFT_COSINE_THRESHOLD for pv in p_vecs)
-        )
-        self.soft_precisions.append(soft_tp_p / len(p_set) if p_set else 0.0)
-        self.soft_recalls.append(soft_tp_r / len(g_set) if g_set else 0.0)
-
-    def summary(self) -> dict[str, float]:
-        p = mean(self.precisions) if self.precisions else 0.0
-        r = mean(self.recalls) if self.recalls else 0.0
-        sp = mean(self.soft_precisions) if self.soft_precisions else 0.0
-        sr = mean(self.soft_recalls) if self.soft_recalls else 0.0
-        return {
-            "precision_hard": round(p, 4),
-            "recall_hard": round(r, 4),
-            "f1_hard": round(f1(p, r), 4),
-            "precision_soft": round(sp, 4),
-            "recall_soft": round(sr, 4),
-            "f1_soft": round(f1(sp, sr), 4),
-            "n": len(self.precisions),
-        }
+    def summary(self) -> dict:
+        hard = summarize_counts(self.hard_counts)
+        soft = summarize_counts(self.soft_counts)
+        # Preserve report keys, with explicit version and aggregation metadata.
+        result = {"metric_version": 2, "n": hard["n"], "hard": hard, "soft": soft}
+        for kind, value in (("hard", hard), ("soft", soft)):
+            for metric in ("precision", "recall", "f1"):
+                result[f"{metric}_{kind}"] = round(value["macro"][metric], 4) if value["macro"] else None
+        return result
 
 
 async def _run_pipelines(
@@ -156,17 +91,19 @@ async def _run_pipelines(
         # tag at position 6.
         raw = await extract_keywords(abstract, top_k=k)
         raw_terms = [phrase for phrase, _ in raw]
-        await scibert.add(raw_terms, gold)
+        raw_metrics = await scibert.add(raw_terms, gold)
 
+        normalization_error = None
         try:
             # Pass the abstract as context so the LLM can disambiguate
             # generic candidate words against the paper's actual topic.
             normalized = await normalize_keywords(raw_terms, abstract=abstract)
             norm_terms = [t.canonical_label for t in normalized]
         except Exception as exc:  # noqa: BLE001
-            print(f"[warn] LLM normalize failed for {pub_id}: {exc}")
-            norm_terms = raw_terms
-        await fused.add(norm_terms, gold)
+            normalization_error = type(exc).__name__
+            print(f"[warn] LLM normalize failed for {pub_id}: {normalization_error}")
+            norm_terms = []
+        normalized_metrics = await fused.add(norm_terms, gold)
 
         per_paper.append(
             {
@@ -174,6 +111,9 @@ async def _run_pipelines(
                 "gold": gold,
                 "scibert_raw": raw_terms,
                 "scibert_llm": norm_terms,
+                "normalization_error": normalization_error,
+                "raw_metrics": raw_metrics,
+                "normalized_metrics": normalized_metrics,
             }
         )
 
@@ -193,17 +133,17 @@ def _markdown(payload: dict) -> str:
 * Generated: {payload['generated_at']}
 * Gold set: `{payload['gold_path']}` (n={payload['n']})
 * K (top-K predictions for SciBERT raw): {payload['k']}
-* Soft match: SciBERT cosine >= {payload['soft_match']['threshold']}
+* Metric version: 2; document-macro table, pooled-micro and per-document counts in JSON
+* Soft match: one-to-one cosine >= {payload['soft_match']['threshold']} using {payload['soft_match']['model']}
+* Normalization failures (counted as empty output): {payload['normalization_failures']}
 
 | Pipeline | P (hard) | R (hard) | F1 (hard) | P (soft) | R (soft) | F1 (soft) |
 |---|---|---|---|---|---|---|
 | SciBERT only        | {s_a['precision_hard']} | {s_a['recall_hard']} | **{s_a['f1_hard']}** | {s_a['precision_soft']} | {s_a['recall_soft']} | **{s_a['f1_soft']}** |
 | SciBERT + LLM refine | {s_b['precision_hard']} | {s_b['recall_hard']} | **{s_b['f1_hard']}** | {s_b['precision_soft']} | {s_b['recall_soft']} | **{s_b['f1_soft']}** |
 
-Acceptance thresholds:
-
-* Hard-match F1 ≥ 0.85 — {'PASS' if s_b['f1_hard'] >= 0.85 else 'FAIL'}
-* Soft-match F1 ≥ 0.90 — {'PASS' if s_b['f1_soft'] >= 0.90 else 'FAIL'}
+The legacy threshold and labels are development-only. No final acceptance
+verdict is assigned before independent annotation and a frozen test protocol.
 
 Per-paper predictions are stored in the companion JSON file under
 ``per_paper`` — open it to see which tags the pipeline emitted for each
@@ -250,10 +190,13 @@ async def main_async(gold_path: Path, k: int, pairs_path: Path | None, verbose: 
     payload = {
         "generated_at": __import__("datetime").datetime.utcnow().isoformat() + "Z",
         "gold_path": str(gold_path),
+        "metric_version": 2,
+        "normalization_failures": sum(p["normalization_error"] is not None for p in per_paper),
         "n": len(abstracts),
         "k": k,
         "soft_match": {
-            "kind": "scibert_cosine",
+            "kind": "one_to_one_sentence_transformer_cosine",
+            "model": get_settings().embedding_model,
             "threshold": SOFT_COSINE_THRESHOLD,
         },
         "scibert_only": scibert.summary(),

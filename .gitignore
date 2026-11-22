@@ -17,6 +17,7 @@ dist/
 
 # Local generated credentials and database backups
 backend/demo_backups/
+backend/evaluation/private/
 deploy/backups/
 
 # IDE
@@ -28,7 +29,10 @@ deploy/backups/
 Thumbs.db
 
 # Docs
-docs/
+docs/*
+!docs/DESIGN_TRACEABILITY.md
+!docs/SCALABILITY_STRATEGY.md
+!docs/LLM_EVALUATION.md
 
 # Tools
 backend/app/tools

@@ -147,6 +147,26 @@ test cannot run, report the actual command and error.
 - User-visible behavior matters: loading, empty, disabled, failure, recovery,
   and success states are part of the feature.
 
+### Frontend design and content
+
+- Before adding any explanatory copy, ask: "Would removing this cause the user
+  to make a mistake?" If not, remove it. If so, put the concise explanation in
+  an information-icon tooltip beside the relevant control or metric.
+- Do not repeat a page title in a subtitle or add explanatory paragraphs below
+  module headings. Let layout, hierarchy, labels, and state communicate purpose.
+- Remove defensive disclaimers and generic cautionary copy. Keep methodological
+  definitions available through contextual information tooltips when needed to
+  interpret a result correctly; retain full research limitations in documentation.
+- Make buttons intuitive through clear action labels, placement, grouping, and
+  enabled/disabled states. Do not add a description or tooltip to every button.
+- Empty states use one short statement and, when useful, one next action. No
+  long empty-state explanations, onboarding essays, or repeated instructions.
+- Information tooltips must be accessible by keyboard and touch as well as
+  pointer, and have an accessible name. Do not hide required field labels,
+  actionable errors, job progress, or destructive-action consequences in them.
+- Evaluate clarity with unfamiliar users. More explanatory text is not the
+  default remedy for unclear interaction design.
+
 ## 8. Dependencies
 
 Keep the dependency surface small.

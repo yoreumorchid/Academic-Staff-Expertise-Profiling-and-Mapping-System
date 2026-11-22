@@ -190,7 +190,7 @@ export interface InternalExpertiseArea {
   staff_count: number;
   share: number;
   department_count: number;
-  departments: { name: string; staff_count: number }[];
+  departments: { name: string; staff_count: number; staff_names: string[] }[];
 }
 
 export interface InternalExpertiseOverview {

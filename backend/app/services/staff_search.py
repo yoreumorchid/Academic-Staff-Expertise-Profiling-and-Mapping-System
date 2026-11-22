@@ -6,10 +6,11 @@ expertise discovery is an intentional product requirement.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Sequence
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from sqlalchemy.sql.elements import ColumnElement
@@ -108,6 +109,20 @@ def build_staff_search_filters(query: StaffSearchQuery) -> Sequence[ColumnElemen
     return filters
 
 
+def staff_search_order(query: StaffSearchQuery) -> list:
+    """Prioritize identity matches, with stable alphabetical pagination ties."""
+    order = []
+    if query.q and (query.category or "name") in ("all", "name"):
+        keyword = query.q.strip()
+        order.append(case(
+            (func.lower(User.full_name) == keyword.lower(), 0),
+            (User.full_name.op("~*")(r"\m" + re.escape(keyword) + r"\M"), 1),
+            (User.full_name.ilike(_contains_pattern(keyword), escape="\\"), 2),
+            else_=3,
+        ))
+    return [*order, func.lower(User.full_name), User.id]
+
+
 async def search_staff(
     session: AsyncSession,
     query: StaffSearchQuery,
@@ -134,7 +149,7 @@ async def search_staff(
             selectinload(User.publications),
             selectinload(User.academic_background),
         )
-        .order_by(func.lower(User.full_name), User.id)
+        .order_by(*staff_search_order(query))
         .limit(query.page_size)
         .offset((query.page - 1) * query.page_size)
     )

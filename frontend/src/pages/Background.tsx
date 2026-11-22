@@ -1,8 +1,9 @@
+import { FieldError } from "./Auth";
 /**
  * UC-10 — Manually curate the academic background timeline.
  */
 import { FormEvent, useEffect, useState } from "react";
-import { api, extractApiError } from "../api/client";
+import { api, extractApiError, extractFieldErrors } from "../api/client";
 import type {
   AcademicBackground,
   AcademicBackgroundCategory,
@@ -29,6 +30,7 @@ const EMPTY_FORM: AcademicBackgroundInput = {
 
 export function AcademicBackgroundPage() {
   const [records, setRecords] = useState<AcademicBackground[]>([]);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -69,8 +71,10 @@ export function AcademicBackgroundPage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    setFieldErrors({});
+    if (!form.title.trim()) { setFieldErrors({title: "Enter a title."}); return; }
     if (form.start_date && form.end_date && form.end_date < form.start_date) {
-      setError("end_date must be on or after start_date.");
+      setFieldErrors({ end_date: "End date must be on or after start date." });
       return;
     }
     setBusy(true);
@@ -94,7 +98,9 @@ export function AcademicBackgroundPage() {
       resetForm();
       await load();
     } catch (err) {
-      setError(extractApiError(err, "Submission failed."));
+      const fields = extractFieldErrors(err);
+      if (Object.keys(fields).length) setFieldErrors(fields);
+      else setError(extractApiError(err, "Submission failed."));
     } finally {
       setBusy(false);
     }
@@ -165,9 +171,7 @@ export function AcademicBackgroundPage() {
           <p className="text-body text-text-primary font-signature">
             Bulk import via CSV
           </p>
-          <p className="mt-1 text-caption text-text-tertiary">
-            Download the template, fill in your records, and upload.
-          </p>
+          
         </div>
         <div className="flex items-center gap-3">
           <button
@@ -192,7 +196,7 @@ export function AcademicBackgroundPage() {
         </div>
       </div>
 
-      <form onSubmit={submit} className="card grid grid-cols-1 gap-3 md:grid-cols-2">
+      <form noValidate onSubmit={submit} className="card grid grid-cols-1 gap-3 md:grid-cols-2">
         <div>
           <label className="label">Category</label>
           <select
@@ -215,47 +219,47 @@ export function AcademicBackgroundPage() {
         <div>
           <label className="label">Title</label>
           <input
-            className="input"
+            aria-invalid={Boolean(fieldErrors.title)} aria-describedby="background-title-error" className="input"
             value={form.title}
             onChange={(e) => setForm({ ...form, title: e.target.value })}
             required
-          />
+          /><FieldError id="background-title-error" message={fieldErrors.title} />
         </div>
         <div>
           <label className="label">Organization</label>
           <input
-            className="input"
+            aria-invalid={Boolean(fieldErrors.organization)} aria-describedby="background-organization-error" className="input"
             value={form.organization ?? ""}
             onChange={(e) => setForm({ ...form, organization: e.target.value })}
-          />
+          /><FieldError id="background-organization-error" message={fieldErrors.organization} />
         </div>
         <div>
           <label className="label">Start date (optional)</label>
           <input
             type="date"
-            className="input"
+            aria-invalid={Boolean(fieldErrors.start_date)} aria-describedby="background-start_date-error" className="input"
             value={form.start_date ?? ""}
             onChange={(e) => setForm({ ...form, start_date: e.target.value || null })}
-          />
+          /><FieldError id="background-start_date-error" message={fieldErrors.start_date} />
         </div>
         <div>
           <label className="label">End date (optional)</label>
           <input
             type="date"
-            className="input"
+            aria-invalid={Boolean(fieldErrors.end_date)} aria-describedby="background-end_date-error" className="input"
             value={form.end_date ?? ""}
             onChange={(e) => setForm({ ...form, end_date: e.target.value || null })}
-          />
+          /><FieldError id="background-end_date-error" message={fieldErrors.end_date} />
         </div>
         <div className="md:col-span-2">
           <label className="label">Description</label>
           <textarea
-            className="input min-h-[80px]"
+            aria-invalid={Boolean(fieldErrors.description)} aria-describedby="background-description-error" className="input min-h-[80px]"
             value={form.description ?? ""}
             onChange={(e) =>
               setForm({ ...form, description: e.target.value })
             }
-          />
+          /><FieldError id="background-description-error" message={fieldErrors.description} />
         </div>
         <div className="md:col-span-2 flex items-center justify-end gap-2">
           {editingId && (
@@ -271,7 +275,7 @@ export function AcademicBackgroundPage() {
 
       <section className="card">
         <h2 className="mb-4 text-heading-3 font-announce text-text-primary">
-          Existing records
+          Existing Records
         </h2>
         {records.length === 0 ? (
           <EmptyState text="No background records yet." />
@@ -285,8 +289,8 @@ export function AcademicBackgroundPage() {
                 <div>
                   <div className="text-body text-text-primary">{r.title}</div>
                   <div className="mt-1 text-caption text-text-tertiary">
-                    {r.category} · {r.organization ?? "—"} · {r.start_date}
-                    {r.end_date ? ` → ${r.end_date}` : " → present"}
+                    {r.category}   {r.organization ?? "—"}   {r.start_date}
+                    {r.end_date ? ` > ${r.end_date}` : " > present"}
                   </div>
                   {r.description && (
                     <p className="mt-2 text-small text-text-secondary">

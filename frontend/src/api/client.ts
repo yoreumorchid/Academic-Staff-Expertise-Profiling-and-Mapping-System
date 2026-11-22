@@ -40,10 +40,24 @@ api.interceptors.response.use(
       const url = error.config?.url ?? "";
       // Skip the login call itself — invalid credentials must stay an
       // in-form error rather than a global modal.
-      if (!url.includes("/auth/login")) {
+      if (!url.includes("/auth/login") && error.response?.data?.error?.details?.field !== "current_password") {
         window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
       }
     }
     return Promise.reject(error);
   },
 );
+
+/** Field-aware domain errors and FastAPI validation paths. */
+export function extractFieldErrors(error: unknown): Record<string, string> {
+  if (!axios.isAxiosError(error)) return {};
+  const envelope = error.response?.data?.error;
+  const details = envelope?.details;
+  if (details?.field) return { [details.field]: envelope.message };
+  const fields: Record<string, string> = {};
+  for (const item of details?.errors ?? []) {
+    const field = item.loc?.[item.loc.length - 1];
+    if (typeof field === "string" && field !== "body") fields[field] = item.msg.replace(/^Value error, /, "");
+  }
+  return fields;
+}

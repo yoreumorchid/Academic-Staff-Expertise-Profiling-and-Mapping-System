@@ -9,7 +9,7 @@ export function AdminHomePage() {
     <div className="space-y-5">
       <header>
         <h1 className="text-heading-1 font-announce text-text-primary">
-          Strategic Dashboard
+          Dashboard
         </h1>
       </header>
 

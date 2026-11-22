@@ -200,3 +200,20 @@ def test_profile_expertise_is_ordered_for_strategic_review() -> None:
         "Validated lower score",
         "Unvalidated high score",
     ]
+
+
+def test_all_search_ranks_identity_before_other_field_matches():
+    from app.services.staff_search import staff_search_order
+    sql = _sql(select(User.id).order_by(*staff_search_order(StaffSearchQuery(q="ong", category="all"))))
+    assert "order by case" in sql
+    assert "lower(users.full_name) = 'ong'" in sql
+    assert "~*" in sql
+    assert "else 3 end, lower(users.full_name), users.id" in sql
+
+
+def test_search_ranking_escapes_regex_and_like_metacharacters():
+    from app.services.staff_search import staff_search_order
+    order = staff_search_order(StaffSearchQuery(q="a.b_%", category="all"))
+    params = select(User.id).order_by(*order).compile(dialect=postgresql.dialect()).params
+    assert r"\ma\.b_%\M" in params.values()
+    assert r"%a.b\_\%%" in params.values()

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from celery.exceptions import Retry
 from uuid import UUID
 
 from app.core.exceptions import ConflictError, ExternalServiceError
@@ -20,10 +21,29 @@ async def _dispose_engine() -> None:
     await engine.dispose()
 
 
-async def _run_job(job_id: str) -> None:
+async def _run_job(job_id: str, *, task) -> None:
     try:
         async with SessionLocal() as session:
-            await HarvestService(session).run_job(UUID(job_id))
+            service = HarvestService(session)
+            can_retry = task.request.retries < task.max_retries
+            try:
+                await service.run_job(UUID(job_id), retry_external_errors=can_retry)
+            except ExternalServiceError as exc:
+                if not can_retry or not exc.retryable:
+                    raise
+                try:
+                    raise task.retry(
+                        exc=exc, countdown=30 * (task.request.retries + 1)
+                    )
+                except Retry:
+                    raise
+                except Exception:
+                    # Publication can fail after QUEUED was committed. Do not
+                    # leave the user blocked waiting for a nonexistent retry.
+                    await service._mark_failed(
+                        UUID(job_id), "The profile update retry could not be started."
+                    )
+                    raise
     finally:
         await _dispose_engine()
 
@@ -31,10 +51,7 @@ async def _run_job(job_id: str) -> None:
 @celery_app.task(bind=True, name="sync.run_job", max_retries=2)
 def run_sync_job(self, job_id: str) -> None:
     """Execute one durable sync job and retry transient provider failures."""
-    try:
-        asyncio.run(_run_job(job_id))
-    except ExternalServiceError as exc:
-        raise self.retry(exc=exc, countdown=30 * (self.request.retries + 1))
+    asyncio.run(_run_job(job_id, task=self))
 
 
 async def _enqueue_quarterly_jobs() -> int:

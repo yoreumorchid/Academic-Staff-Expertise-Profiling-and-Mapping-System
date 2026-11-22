@@ -14,9 +14,9 @@ export interface NavItem {
 
 const STAFF_LINKS: NavItem[] = [
   { label: "Profile Overview", path: "/staff/profile", uc: "UC-7/UC-11" },
+  { label: "Publications & Abstracts", path: "/staff/publications", uc: "UC-9" },
   { label: "Expertise Tag Refinement", path: "/staff/tags", uc: "UC-11" },
   { label: "Academic Background", path: "/staff/background", uc: "UC-10" },
-  { label: "Publications & Abstracts", path: "/staff/publications", uc: "UC-9" },
   { label: "Export Portfolio Snapshot", path: "/staff/export", uc: "UC-18" },
   { label: "Account Settings", path: "/account", uc: "UC-4" },
 ];
@@ -65,7 +65,8 @@ export function sidebarForActiveView(
     }
   }
   merged.push({ label: "Account Settings", path: "/account", uc: "UC-4" });
-  return merged;
+  const order = ["/admin", "/admin/staff", "/admin/mapping/course", "/admin/mapping/grant", "/admin/benchmarking/global", "/admin/gap", "/admin/registrations", "/account"];
+  return merged.sort((a, b) => order.indexOf(a.path) - order.indexOf(b.path));
 }
 
 export function canToggleView(user: CurrentUser): boolean {

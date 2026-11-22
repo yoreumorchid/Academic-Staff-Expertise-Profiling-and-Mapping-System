@@ -1,0 +1,22 @@
+import React from "react";
+import {createRoot} from "react-dom/client";
+import {MemoryRouter} from "react-router-dom";
+import {App} from "./src/App";
+import {api} from "./src/api/client";
+import {useAuthStore} from "./src/store/auth";
+import "./src/index.css";
+const user={id:"synthetic",full_name:"Synthetic Reviewer",email:"reviewer@example.invalid",role:"faculty_administrator",status:"active",department:"Artificial Intelligence",phone_number:null,is_dual_role:true,portfolios:[{portfolio_type:"faculty_manager"}],orcid_id:"0000-0000-0000-0000"};
+useAuthStore.setState({user,token:"synthetic-not-a-credential",activeView:"admin",activeSyncJobId:null});
+const departments=[{name:"Artificial Intelligence",staff_count:4,staff_names:["Alex Chen", "Jamie Lim", "Morgan Tan", "Taylor Lee"]},{name:"Software Engineering",staff_count:3,staff_names:["Sam Wong", "Chris Ng", "Robin Goh"]},{name:"Information System",staff_count:2,staff_names:["Casey Tan", "Jordan Lim"]},{name:"Computer System & Technology",staff_count:1,staff_names:["Avery Lee"]}];
+api.defaults.adapter=async config=>{
+let data:any;
+if(config.url==="/expertise/internal")data={total_academic_staff:12,total_departments:4,profiles_with_usable_expertise:10,profiles_without_usable_expertise:2,total_expertise_areas:2,areas:[{label:"Machine Learning",staff_count:10,department_count:4,share:1,departments},{label:"Software Engineering",staff_count:3,department_count:1,share:.3,departments:[departments[1]]}],methodology:{confidence_threshold:.7}};
+else if(config.url==="/sync/status")data={active:false};
+else if(config.url==="/sync/jobs")data=[{id:"failed",trigger:"manual",status:"failed",finished_at:"2026-11-14T06:00:00Z",publications_added:0,tags_added:0},{id:"success",trigger:"manual",status:"no_new_data",finished_at:"2026-11-14T05:00:00Z",publications_added:0,tags_added:0}];
+else if(config.url==="/profile/staff/synthetic")data={...user,publications:[],expertise:[]};
+else if(config.url==="/benchmarking/history")data={global_runs_today:0,global_daily_limit:5,global_runs:[],peer_runs:[]};
+else if(config.url==="/benchmarking/combined")data={narrative:"Synthetic report for interface verification.",warnings:[],weighting:{},global_run_created_at:"2026-11-14T05:00:00Z",white_spaces:[]};
+else throw new Error("Synthetic fixture has no response for "+config.url);
+return {data,status:200,statusText:"OK",headers:{},config};
+};
+createRoot(document.getElementById("root")!).render(<MemoryRouter initialEntries={["/admin"]}><App/></MemoryRouter>);

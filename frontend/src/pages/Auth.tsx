@@ -4,7 +4,7 @@
  */
 import { FormEvent, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { api, extractApiError } from "../api/client";
+import { api, extractApiError, extractFieldErrors } from "../api/client";
 import { useAuthStore } from "../store/auth";
 import type {
   CurrentUser,
@@ -24,7 +24,7 @@ function AuthShell({
     <div className="flex min-h-screen items-center justify-center bg-bg-marketing px-4">
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
-          <h1 className="text-display font-signature text-text-primary">
+          <h1 className="text-display font-signature text-brand-green">
             Expertise Insight
           </h1>
         </div>
@@ -60,15 +60,26 @@ function validatePassword(value: string): string | null {
     : "Password must be 8-16 characters and include upper case, lower case, a digit, and a special character.";
 }
 
+const DEPARTMENTS = ["Artificial Intelligence", "Computer System & Technology", "Information System", "Software Engineering", "Multimedia Computing", "Data Science"];
 function validateDepartment(value: string): string | null {
-  const trimmed = value.trim();
-  if (trimmed.length < 2 || trimmed.length > 100) {
-    return "Department must be 2-100 characters.";
-  }
-  if (!/[A-Za-z]/.test(trimmed)) {
-    return "Department must contain alphabetic characters.";
-  }
-  return null;
+  return DEPARTMENTS.includes(value) ? null : "Select a department.";
+}
+
+export function PasswordRequirements({ value }: { value: string }) {
+  const checks: [string, boolean][] = [
+    ["8–16 characters", value.length >= 8 && value.length <= 16],
+    ["Uppercase letter", /[A-Z]/.test(value)],
+    ["Lowercase letter", /[a-z]/.test(value)],
+    ["Number", /\d/.test(value)],
+    ["Special character", /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?`~]/.test(value)],
+  ];
+  return <ul className="mt-2 list-none space-y-1 text-caption" aria-label="Password requirements">
+    {checks.map(([label, met]) => <li key={label} className={met ? "text-green-700" : "text-text-tertiary"}><span aria-hidden="true" className="mr-2 inline-block w-4 font-bold">{met ? "✓" : "×"}</span>{label}<span className="sr-only">{met ? ", met" : ", not met"}</span></li>)}
+  </ul>;
+}
+
+export function FieldError({ id, message }: { id: string; message?: string }) {
+  return message ? <p id={id} role="alert" className="mt-1 text-caption text-status-red">{message}</p> : null;
 }
 
 function validatePhoneNumber(value: string): string | null {
@@ -200,6 +211,7 @@ export function RegisterPage() {
   const [orcidId, setOrcidId] = useState("");
   const [portfolio, setPortfolio] = useState<PortfolioType>("faculty_manager");
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -212,32 +224,19 @@ export function RegisterPage() {
     event.preventDefault();
     setError(null);
 
-    const fnErr = validateName(firstName, "First name");
-    if (fnErr) return setError(fnErr);
-    const lnErr = validateName(lastName, "Last name");
-    if (lnErr) return setError(lnErr);
-    const emErr = validateUmEmail(email);
-    if (emErr) return setError(emErr);
-    const pwErr = validatePassword(password);
-    if (pwErr) return setError(pwErr);
-    if (role === "academic_staff") {
-      const dErr = validateDepartment(department);
-      if (dErr) return setError(dErr);
-      const phoneErr = validatePhoneNumber(phoneNumber);
-      if (phoneErr) return setError(phoneErr);
-      if (!/^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/.test(orcidId)) {
-        return setError("ORCID ID must match the format 0000-0000-0000-0000.");
-      }
-    } else if (orcidId) {
-      // Optional dual-role flag; if provided, format and department must hold.
-      if (!/^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/.test(orcidId)) {
-        return setError("ORCID ID must match the format 0000-0000-0000-0000.");
-      }
-      const dErr = validateDepartment(department);
-      if (dErr) return setError(dErr);
-      const phoneErr = validatePhoneNumber(phoneNumber);
-      if (phoneErr) return setError(phoneErr);
+    const errors: Record<string, string> = {};
+    const check = (field: string, message: string | null) => { if (message) errors[field] = message; };
+    check("first_name", validateName(firstName, "First name"));
+    check("last_name", validateName(lastName, "Last name"));
+    check("email", validateUmEmail(email));
+    check("password", validatePassword(password));
+    if (role === "academic_staff" || orcidId) {
+      check("department", validateDepartment(department));
+      check("phone_number", validatePhoneNumber(phoneNumber));
+      if (!/^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/.test(orcidId)) errors.orcid_id = "Enter an ORCID in the format 0000-0000-0000-0000.";
     }
+    setFieldErrors(errors);
+    if (Object.keys(errors).length) return;
 
     setLoading(true);
     try {
@@ -263,7 +262,9 @@ export function RegisterPage() {
       setSuccess(true);
       setTimeout(() => navigate("/login", { replace: true }), 2500);
     } catch (err) {
-      setError(extractApiError(err, "Registration failed."));
+      const fields = extractFieldErrors(err);
+      if (Object.keys(fields).length) setFieldErrors(fields);
+      else setError(extractApiError(err, "Registration failed. Please try again."));
     } finally {
       setLoading(false);
     }
@@ -282,7 +283,7 @@ export function RegisterPage() {
 
   return (
     <AuthShell title="Create an account">
-      <form onSubmit={onSubmit} className="space-y-4">
+      <form noValidate onSubmit={onSubmit} className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="label" htmlFor="first_name">
@@ -291,11 +292,12 @@ export function RegisterPage() {
             <input
               id="first_name"
               type="text"
-              className="input"
+              aria-invalid={Boolean(fieldErrors.first_name)} aria-describedby="first_name-error" className="input"
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
               required
             />
+              <FieldError id="first_name-error" message={fieldErrors.first_name} />
           </div>
           <div>
             <label className="label" htmlFor="last_name">
@@ -304,11 +306,12 @@ export function RegisterPage() {
             <input
               id="last_name"
               type="text"
-              className="input"
+              aria-invalid={Boolean(fieldErrors.last_name)} aria-describedby="last_name-error" className="input"
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
               required
             />
+              <FieldError id="last_name-error" message={fieldErrors.last_name} />
           </div>
         </div>
         <div>
@@ -318,12 +321,13 @@ export function RegisterPage() {
           <input
             id="email"
             type="email"
-            className="input"
+            aria-invalid={Boolean(fieldErrors.email)} aria-describedby="email-error" className="input"
             placeholder="staffname@um.edu.my"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
           />
+              <FieldError id="email-error" message={fieldErrors.email} />
         </div>
         <div>
           <label className="label" htmlFor="password">
@@ -332,17 +336,15 @@ export function RegisterPage() {
           <input
             id="password"
             type="password"
-            className="input"
+            aria-invalid={Boolean(fieldErrors.password)} aria-describedby="password-error" className="input"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             minLength={8}
             maxLength={16}
             required
           />
-          <p className="mt-1 text-label text-text-quaternary">
-            8-16 chars, must include upper case, lower case, a digit and a
-            special character.
-          </p>
+              <FieldError id="password-error" message={fieldErrors.password} />
+          <PasswordRequirements value={password} />
         </div>
         <div>
           <label className="label">Role</label>
@@ -371,16 +373,11 @@ export function RegisterPage() {
               <label className="label" htmlFor="department">
                 Department
               </label>
-              <input
-                id="department"
-                type="text"
-                className="input"
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-                minLength={2}
-                maxLength={100}
-                required
-              />
+              <select id="department" aria-invalid={Boolean(fieldErrors.department)} aria-describedby="department-error" className="input" value={department} onChange={(e) => setDepartment(e.target.value)} required>
+                  <option value="">Select Department</option>
+                  {DEPARTMENTS.map((name) => <option key={name} value={name}>{name}</option>)}
+                </select>
+              <FieldError id="department-error" message={fieldErrors.department} />
             </div>
             <div>
               <label className="label" htmlFor="phone_number">
@@ -389,7 +386,7 @@ export function RegisterPage() {
               <input
                 id="phone_number"
                 type="tel"
-                className="input"
+                aria-invalid={Boolean(fieldErrors.phone_number)} aria-describedby="phone_number-error" className="input"
                 placeholder="+60 12-345 6789"
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
@@ -398,6 +395,7 @@ export function RegisterPage() {
                 autoComplete="tel"
                 required
               />
+              <FieldError id="phone_number-error" message={fieldErrors.phone_number} />
             </div>
             <div>
               <label className="label" htmlFor="orcid">
@@ -406,12 +404,13 @@ export function RegisterPage() {
               <input
                 id="orcid"
                 type="text"
-                className="input"
+                aria-invalid={Boolean(fieldErrors.orcid_id)} aria-describedby="orcid-error" className="input"
                 value={orcidId}
                 onChange={(e) => setOrcidId(e.target.value)}
                 pattern="^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$"
                 required
               />
+              <FieldError id="orcid-error" message={fieldErrors.orcid_id} />
             </div>
           </>
         )}
@@ -424,7 +423,7 @@ export function RegisterPage() {
               </label>
               <select
                 id="portfolio"
-                className="input"
+                aria-invalid={Boolean(fieldErrors.portfolio)} aria-describedby="portfolio-error" className="input"
                 value={portfolio}
                 onChange={(e) => setPortfolio(e.target.value as PortfolioType)}
               >
@@ -434,6 +433,7 @@ export function RegisterPage() {
                   </option>
                 ))}
               </select>
+              <FieldError id="portfolio-error" message={fieldErrors.portfolio} />
             </div>
             <div>
               <label className="label" htmlFor="orcid_optional">
@@ -442,11 +442,12 @@ export function RegisterPage() {
               <input
                 id="orcid_optional"
                 type="text"
-                className="input"
+                aria-invalid={Boolean(fieldErrors.orcid_id)} aria-describedby="orcid_optional-error" className="input"
                 value={orcidId}
                 onChange={(e) => setOrcidId(e.target.value)}
                 pattern="^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$"
               />
+              <FieldError id="orcid_optional-error" message={fieldErrors.orcid_id} />
             </div>
             {orcidId && (
               <>
@@ -454,16 +455,11 @@ export function RegisterPage() {
                   <label className="label" htmlFor="department_optional">
                     Department (required when ORCID provided)
                   </label>
-                  <input
-                    id="department_optional"
-                    type="text"
-                    className="input"
-                    value={department}
-                    onChange={(e) => setDepartment(e.target.value)}
-                    minLength={2}
-                    maxLength={100}
-                    required
-                  />
+                  <select id="department_optional" aria-invalid={Boolean(fieldErrors.department)} aria-describedby="department_optional-error" className="input" value={department} onChange={(e) => setDepartment(e.target.value)} required>
+                  <option value="">Select Department</option>
+                  {DEPARTMENTS.map((name) => <option key={name} value={name}>{name}</option>)}
+                </select>
+              <FieldError id="department_optional-error" message={fieldErrors.department} />
                 </div>
                 <div>
                   <label className="label" htmlFor="phone_number_optional">
@@ -472,7 +468,7 @@ export function RegisterPage() {
                   <input
                     id="phone_number_optional"
                     type="tel"
-                    className="input"
+                    aria-invalid={Boolean(fieldErrors.phone_number)} aria-describedby="phone_number_optional-error" className="input"
                     placeholder="+60 12-345 6789"
                     value={phoneNumber}
                     onChange={(e) => setPhoneNumber(e.target.value)}
@@ -481,6 +477,7 @@ export function RegisterPage() {
                     autoComplete="tel"
                     required
                   />
+              <FieldError id="phone_number_optional-error" message={fieldErrors.phone_number} />
                 </div>
               </>
             )}
@@ -493,7 +490,7 @@ export function RegisterPage() {
           </div>
         )}
         <button type="submit" className="btn-primary w-full" disabled={loading}>
-          {loading ? "Submitting..." : "Submit registration"}
+          {loading ? "Submitting..." : "Submit Registration"}
         </button>
         <p className="text-center text-caption text-text-tertiary">
           Already have an account?{" "}
@@ -551,13 +548,8 @@ export function ForgotPasswordPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-            />
+            /><FieldError id="email-error" message={error ?? undefined} />
           </div>
-          {error && (
-            <div className="rounded-comfy border border-status-red bg-white p-3 text-caption text-status-red">
-              {error}
-            </div>
-          )}
           <button type="submit" className="btn-primary w-full" disabled={loading}>
             {loading ? "Sending..." : "Send reset link"}
           </button>
@@ -583,17 +575,19 @@ export function ResetPasswordPage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    setFieldErrors({});
     if (newPassword !== confirmPassword) {
-      setError("Password confirmation does not match.");
+      setFieldErrors({ confirm_password: "Password confirmation does not match." });
       return;
     }
     const pwErr = validatePassword(newPassword);
-    if (pwErr) return setError(pwErr);
+    if (pwErr) return setFieldErrors({ new_password: pwErr });
     setLoading(true);
     try {
       await api.post("/auth/reset-password", {
@@ -603,7 +597,9 @@ export function ResetPasswordPage() {
       });
       navigate("/login", { replace: true });
     } catch (err) {
-      setError(extractApiError(err, "Reset failed."));
+      const fields = extractFieldErrors(err);
+      if (Object.keys(fields).length) setFieldErrors(fields);
+      else setError(extractApiError(err, "Reset failed."));
     } finally {
       setLoading(false);
     }
@@ -622,7 +618,7 @@ export function ResetPasswordPage() {
 
   return (
     <AuthShell title="Set a new password">
-      <form onSubmit={onSubmit} className="space-y-4">
+      <form noValidate onSubmit={onSubmit} className="space-y-4">
         <div>
           <label className="label" htmlFor="new_password">
             New password
@@ -630,17 +626,14 @@ export function ResetPasswordPage() {
           <input
             id="new_password"
             type="password"
-            className="input"
+            aria-invalid={Boolean(fieldErrors.new_password)} aria-describedby="new_password-error" className="input"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
             minLength={8}
             maxLength={16}
             required
-          />
-          <p className="mt-1 text-label text-text-quaternary">
-            8-16 chars, must include upper case, lower case, a digit and a
-            special character.
-          </p>
+          /><FieldError id="new_password-error" message={fieldErrors.new_password} />
+          <PasswordRequirements value={newPassword} />
         </div>
         <div>
           <label className="label" htmlFor="confirm_password">
@@ -649,13 +642,13 @@ export function ResetPasswordPage() {
           <input
             id="confirm_password"
             type="password"
-            className="input"
+            aria-invalid={Boolean(fieldErrors.confirm_password)} aria-describedby="confirm_password-error" className="input"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             minLength={8}
             maxLength={16}
             required
-          />
+          /><FieldError id="confirm_password-error" message={fieldErrors.confirm_password} />
         </div>
         {error && (
           <div className="rounded-comfy border border-status-red bg-white p-3 text-caption text-status-red">

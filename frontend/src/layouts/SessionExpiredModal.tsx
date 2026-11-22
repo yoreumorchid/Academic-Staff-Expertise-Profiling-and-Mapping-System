@@ -35,7 +35,7 @@ export function SessionExpiredModal() {
     >
       <div className="w-full max-w-sm rounded-card border border-border-secondary bg-white p-6 shadow-floating">
         <h2 className="text-heading-3 font-announce text-text-primary">
-          Session expired
+          Session Expired
         </h2>
         <p className="mt-2 text-small text-text-secondary">
           Your session has expired. Please log in again.

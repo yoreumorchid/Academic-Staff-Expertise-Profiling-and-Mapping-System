@@ -113,15 +113,15 @@ export function PendingRegistrationsPage() {
         </div>
       )}
 
-      <div className="card overflow-hidden p-0">
+      <div className="card overflow-x-auto p-0">
         <table className="min-w-full divide-y divide-border-secondary text-small">
-          <thead className="bg-bg-surface text-caption uppercase tracking-wide text-text-quaternary">
+          <thead className="bg-bg-surface text-caption capitalize tracking-wide text-text-quaternary">
             <tr>
               <th className="px-4 py-3 text-left font-signature">Name</th>
               <th className="px-4 py-3 text-left font-signature">Email</th>
               <th className="px-4 py-3 text-left font-signature">Role</th>
               <th className="px-4 py-3 text-left font-signature">Details</th>
-              <th className="px-4 py-3 text-right font-signature">Actions</th>
+              <th className="px-4 py-3 text-left font-signature">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border-secondary">
@@ -139,15 +139,15 @@ export function PendingRegistrationsPage() {
               </tr>
             ) : (
               rows.map((row) => (
-                <tr key={row.id}>
+                <tr key={row.id} className="align-top">
                   <td className="px-4 py-3 text-text-primary">{row.full_name}</td>
                   <td className="px-4 py-3 text-text-secondary">{row.email}</td>
                   <td className="px-4 py-3 text-text-secondary">{prettyRole(row.role)}</td>
                   <td className="px-4 py-3 text-text-tertiary">
-                    <dl className="space-y-1">
+                    <dl className="space-y-3 rounded-comfy bg-bg-surface p-3">
                       {row.department && (
                         <div className="flex gap-2">
-                          <dt className="w-24 text-caption text-text-quaternary">
+                          <dt className="w-24 shrink-0 text-caption font-medium text-text-secondary">
                             Department
                           </dt>
                           <dd className="text-text-secondary">
@@ -157,7 +157,7 @@ export function PendingRegistrationsPage() {
                       )}
                       {row.phone_number && (
                         <div className="flex gap-2">
-                          <dt className="w-24 text-caption text-text-quaternary">
+                          <dt className="w-24 shrink-0 text-caption font-medium text-text-secondary">
                             Phone
                           </dt>
                           <dd className="text-text-secondary">
@@ -167,7 +167,7 @@ export function PendingRegistrationsPage() {
                       )}
                       {row.orcid_id && (
                         <div className="flex gap-2">
-                          <dt className="w-24 text-caption text-text-quaternary">
+                          <dt className="w-24 shrink-0 text-caption font-medium text-text-secondary">
                             ORCID
                           </dt>
                           <dd className="text-text-secondary">
@@ -177,7 +177,7 @@ export function PendingRegistrationsPage() {
                       )}
                       {row.portfolios.length > 0 && (
                         <div className="flex gap-2">
-                          <dt className="w-24 text-caption text-text-quaternary">
+                          <dt className="w-24 shrink-0 text-caption font-medium text-text-secondary">
                             Portfolio
                           </dt>
                           <dd className="text-text-secondary">
@@ -197,7 +197,7 @@ export function PendingRegistrationsPage() {
                         )}
                     </dl>
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 text-left">
                     <div className="inline-flex gap-2">
                       <button
                         type="button"

@@ -91,7 +91,14 @@ class AuthService:
         existing = await self._load_user_by_email(normalized_email)
         if existing is not None:
             # UC-1 Exception: Email already exists.
-            raise ConflictError("Email is already registered. Please log in instead.")
+            raise ConflictError("This email is already registered. Log in or reset your password. If approval is pending, wait for the Faculty Manager.", details={"field": "email"})
+
+        if payload.orcid_id:
+            existing_orcid = (await self._session.execute(
+                select(OrcidProfile).where(OrcidProfile.orcid_id == payload.orcid_id)
+            )).scalar_one_or_none()
+            if existing_orcid is not None:
+                raise ConflictError("This ORCID is already linked to an account. Use that account or contact the Faculty Manager.", details={"field": "orcid_id"})
 
         is_dual_role = (
             payload.role == UserRole.FACULTY_ADMINISTRATOR and payload.orcid_id is not None
@@ -107,24 +114,33 @@ class AuthService:
             phone_number=payload.phone_number,
             is_dual_role=is_dual_role,
         )
-        self._session.add(user)
-        await self._session.flush()
-
-        if payload.role == UserRole.FACULTY_ADMINISTRATOR and payload.portfolio is not None:
-            self._session.add(
-                Portfolio(user_id=user.id, portfolio_type=payload.portfolio)
-            )
-
-        if payload.orcid_id:
-            self._session.add(
-                OrcidProfile(user_id=user.id, orcid_id=payload.orcid_id)
-            )
-
         try:
+            self._session.add(user)
+            await self._session.flush()
+
+            if payload.role == UserRole.FACULTY_ADMINISTRATOR and payload.portfolio is not None:
+                self._session.add(
+                    Portfolio(user_id=user.id, portfolio_type=payload.portfolio)
+                )
+
+            if payload.orcid_id:
+                self._session.add(
+                    OrcidProfile(user_id=user.id, orcid_id=payload.orcid_id)
+                )
+
             await self._session.commit()
         except IntegrityError as exc:
             await self._session.rollback()
-            raise ConflictError("Account could not be created due to a conflict.") from exc
+            # Recheck after rollback: catches uniqueness races at flush or commit.
+            if await self._load_user_by_email(normalized_email) is not None:
+                raise ConflictError("This email is already registered. Log in or reset your password.", details={"field": "email"}) from exc
+            if payload.orcid_id:
+                existing_orcid = (await self._session.execute(
+                    select(OrcidProfile).where(OrcidProfile.orcid_id == payload.orcid_id)
+                )).scalar_one_or_none()
+                if existing_orcid is not None:
+                    raise ConflictError("This ORCID is already linked to an account. Use that account or contact the Faculty Manager.", details={"field": "orcid_id"}) from exc
+            raise ConflictError("Registration could not be saved. Please try again; if it persists, contact the Faculty Manager.") from exc
 
         return await self._load_user_by_id(user.id)
 
@@ -211,7 +227,7 @@ class AuthService:
         if user is None:
             # UC-4 Exception: Email Not Found. The spec mandates an explicit
             # error message rather than silent success.
-            raise NotFoundError("Email address not recognized.")
+            raise NotFoundError("Email address not recognized.", details={"field": "email"})
 
         token_value = generate_reset_token()
         token_hash = hash_reset_token(token_value)
@@ -251,6 +267,6 @@ class AuthService:
         self, user: User, current_password: str, new_password: str
     ) -> None:
         if not verify_password(current_password, user.password_hash):
-            raise UnauthorizedError("Current password is incorrect.")
+            raise UnauthorizedError("Current password is incorrect.", details={"field": "current_password"})
         user.password_hash = hash_password(new_password)
         await self._session.commit()

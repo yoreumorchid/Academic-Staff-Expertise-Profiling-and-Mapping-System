@@ -1,8 +1,7 @@
 /**
  * UC-15 / UC-16 / UC-17 — Benchmarking & gap analytics.
  *
- * GapAnalyticsPage runs the combined report (which internally references
- * the most recent global + peer runs).
+ * GapAnalyticsPage ranks evidence from the newest retained Global report.
  * GlobalBenchmarkingPage focuses on UC-15 alone and exposes a peer
  * upload area for UC-16.
  */
@@ -21,6 +20,7 @@ import type {
 import { Banner, EmptyState } from "./Profile";
 import { DocumentSectionPreview, getDocumentSelectionUsage } from "./DocumentSectionPreview";
 import { MarkdownSummary } from "../components/MarkdownSummary";
+import { InfoTip } from "../components/InfoTip";
 
 // ---------------------------------------------------------------------------
 // UC-17 — combined narrative + white-space list
@@ -51,9 +51,6 @@ export function GapAnalyticsPage() {
           <h1 className="text-heading-1 font-announce text-text-primary">
             Gap Analytics Overview
           </h1>
-          <p className="mt-2 max-w-3xl text-small text-text-secondary">
-            Uses the newest saved Global coverage report. Peer curriculum overviews remain descriptive and are not scored as gaps.
-          </p>
         </div>
         <button
           type="button"
@@ -61,32 +58,16 @@ export function GapAnalyticsPage() {
           onClick={run}
           disabled={busy}
         >
-          {busy ? "Generating…" : "Generate combined report"}
+          {busy ? "Generating…" : "Generate report"}
         </button>
       </header>
 
       {error && <Banner kind="error">{error}</Banner>}
 
-      <section className="card p-6">
-        <h2 className="text-heading-3 font-announce text-text-primary">How the combined report works</h2>
-        <div className="mt-4 grid gap-5 text-small text-text-secondary md:grid-cols-3">
-          <div>
-            <p className="font-signature text-text-primary">1. Selects evidence</p>
-            <p className="mt-1">Uses the latest retained Global report available when you click Generate.</p>
-          </div>
-          <div>
-            <p className="font-signature text-text-primary">2. Ranks Global coverage</p>
-            <p className="mt-1">Orders OpenAlex topics by weaker internal capability alignment. This is review priority, not proven gap severity.</p>
-          </div>
-          <div>
-            <p className="font-signature text-text-primary">3. Keeps Peer separate</p>
-            <p className="mt-1">Peer uploads provide a curriculum overview only. They will enter Gap Analytics only after a faculty-validated alignment method exists.</p>
-          </div>
-        </div>
-        <p className="mt-5 text-caption text-text-tertiary">
-          Generate again after a new benchmark run to use the newer report. An already-open combined report does not update itself.
-        </p>
-      </section>
+      <div className="flex items-center gap-2 text-small text-text-secondary">
+        <Link to="/admin/benchmarking/global" className="underline underline-offset-2">Global reports</Link>
+        <InfoTip label="Report source">Uses the newest saved Global report when generated. Peer overviews are excluded. Generate again to use newer evidence.</InfoTip>
+      </div>
 
       {report && (
         <div
@@ -126,30 +107,24 @@ export function GapAnalyticsPage() {
             ))}
             <details className="rounded-comfy border border-border-secondary bg-bg-deepest p-4">
               <summary className="cursor-pointer text-body font-signature text-text-primary">
-                Method details
+                Method Details
               </summary>
-              <p className="mt-1 text-caption text-text-secondary">
-                Global coverage evidence only. Peer curriculum overview is excluded from scoring.
-              </p>
-              <p className="mt-1 text-caption text-status-amber">
-                Pending faculty UAT · {report.weighting.interpretation}
-              </p>
               <dl className="mt-3 grid gap-2 text-caption sm:grid-cols-2">
                 <div>
-                  <dt className="text-text-tertiary">Global report used</dt>
+                  <dt className="text-text-tertiary">Global Report Used</dt>
                   <dd className="text-text-secondary">
                     {report.global_run_created_at ? new Date(report.global_run_created_at).toLocaleString() : "Not available"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-text-tertiary">Peer curriculum overview</dt>
+                  <dt className="text-text-tertiary">Peer Curriculum Overview</dt>
                   <dd className="text-text-secondary">Not used in Gap Analytics scoring</dd>
                 </div>
               </dl>
             </details>
             <div>
               <h3 className="mb-2 text-heading-3 font-announce text-text-primary">
-                Aggregated review priority
+                Review priority <InfoTip label="Review priority definition">Topics are ranked by semantic distance from internal expertise. Higher priority means weaker alignment within this report, not a measured staffing need.</InfoTip>
               </h3>
               {report.white_spaces.length === 0 ? (
                 <EmptyState text="No coverage evidence is available." />
@@ -159,14 +134,11 @@ export function GapAnalyticsPage() {
                     <li key={`${item.source}-${item.domain_label}-${idx}`} className="py-4 first:pt-0">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <p className="text-caption uppercase tracking-wide text-text-quaternary">
-                            #{idx + 1} · {item.source} evidence
+                          <p className="text-caption capitalize tracking-wide text-text-quaternary">
+                            #{idx + 1}   {item.source} evidence
                           </p>
                           <p className="font-signature text-text-primary">{item.domain_label}</p>
                         </div>
-                        <p className="text-caption text-status-amber">
-                          Pending administrator review
-                        </p>
                       </div>
                       {item.nearest_staff_name && (
                         <p className="mt-2 text-caption text-text-tertiary">
@@ -174,14 +146,14 @@ export function GapAnalyticsPage() {
                         </p>
                       )}
                       <details className="mt-2 text-caption text-text-tertiary">
-                        <summary className="cursor-pointer">Method and source details</summary>
+                        <summary className="cursor-pointer">Method And Source Details</summary>
                         <dl className="mt-1 grid gap-1 sm:grid-cols-2">
-                          <div><dt className="inline">Weighted priority: </dt><dd className="inline text-text-secondary">{item.weighted_priority_score.toFixed(3)}</dd></div>
-                          <div><dt className="inline">Relative priority × source weight: </dt><dd className="inline text-text-secondary">{item.source_relative_priority.toFixed(3)} × {item.source_weight.toFixed(2)}</dd></div>
-                          <div><dt className="inline">Raw coverage distance: </dt><dd className="inline text-text-secondary">{item.displacement_score.toFixed(3)}</dd></div>
-                          <div><dt className="inline">Nearest internal cluster: </dt><dd className="inline text-text-secondary">{item.nearest_cluster_label ?? "Unavailable"}</dd></div>
-                          {item.external_source_id && <div><dt className="inline">OpenAlex source: </dt><dd className="inline text-text-secondary">{item.external_source_id}{item.external_subfield ? ` · ${item.external_subfield}` : ""}</dd></div>}
-                          {item.peer_filename && <div><dt className="inline">Peer source: </dt><dd className="inline text-text-secondary">{item.peer_filename}{item.detected_section ? ` · ${item.detected_section}` : ""}</dd></div>}
+                          <div><dt className="inline">Weighted Priority: </dt><dd className="inline text-text-secondary">{item.weighted_priority_score.toFixed(3)}</dd></div>
+                          <div><dt className="inline">Relative Priority × Source Weight: </dt><dd className="inline text-text-secondary">{item.source_relative_priority.toFixed(3)} × {item.source_weight.toFixed(2)}</dd></div>
+                          <div><dt className="inline">Raw Coverage Distance: </dt><dd className="inline text-text-secondary">{item.displacement_score.toFixed(3)}</dd></div>
+                          <div><dt className="inline">Nearest Internal Cluster: </dt><dd className="inline text-text-secondary">{item.nearest_cluster_label ?? "Unavailable"}</dd></div>
+                          {item.external_source_id && <div><dt className="inline">OpenAlex Source: </dt><dd className="inline text-text-secondary">{item.external_source_id}{item.external_subfield ? `   ${item.external_subfield}` : ""}</dd></div>}
+                          {item.peer_filename && <div><dt className="inline">Peer Source: </dt><dd className="inline text-text-secondary">{item.peer_filename}{item.detected_section ? `   ${item.detected_section}` : ""}</dd></div>}
                         </dl>
                       </details>
                       {item.source_excerpt && (
@@ -322,12 +294,6 @@ export function GlobalBenchmarkingPage() {
         <h2 className="text-heading-3 font-announce text-text-primary">
           Global Topic Coverage
         </h2>
-        <p className="mt-2 text-small text-text-secondary">
-          Compare prominent OpenAlex Computer Science topics with current internal capability clusters.
-        </p>
-        <p className="mt-2 text-caption text-text-tertiary">
-          Coverage evidence only
-        </p>
         <div className="mt-auto flex justify-end pt-6">
           <button
             type="button"
@@ -350,9 +316,6 @@ export function GlobalBenchmarkingPage() {
         <h2 className="text-heading-3 font-announce text-text-primary">
           Peer Curriculum Overview
         </h2>
-        <p className="mt-2 text-small text-text-secondary">
-          Extract reviewable academic content from peer curriculum documents without scoring staff or claiming gaps.
-        </p>
         <p className="mt-2 text-caption text-text-tertiary">
           Up to 8 PDF or DOCX files.  Max 10 MB for each file and 25 MB total
         </p>
@@ -386,11 +349,9 @@ export function GlobalBenchmarkingPage() {
       </div>
 
       <section className="card p-6">
-        <div className="mb-5">
-          <h2 className="text-heading-3 font-announce text-text-primary">Recent reports</h2>
-          <p className="mt-1 text-caption text-text-tertiary">
-            The latest five reports of each type are retained. Reports open in a new tab.
-          </p>
+        <div className="mb-5 flex items-center gap-2">
+          <h2 className="text-heading-3 font-announce text-text-primary">Recent Reports</h2>
+          <InfoTip label="Report retention">The latest five reports of each type are retained.</InfoTip>
         </div>
         {history === null ? (
           <p className="text-small text-text-tertiary">Loading report history…</p>
@@ -408,7 +369,7 @@ export function GlobalBenchmarkingPage() {
 function ReportHistory({ title, runs }: { title: string; runs: BenchmarkRunSummary[] }) {
   return (
     <div>
-      <h3 className="font-signature text-text-primary">{title}</h3>
+      <h3 className="text-heading-3 font-announce text-text-primary">{title}</h3>
       {runs.length === 0 ? (
         <p className="mt-3 text-caption text-text-tertiary">No saved reports yet.</p>
       ) : (
@@ -454,9 +415,6 @@ export function BenchmarkReportPage() {
     <article className="mx-auto max-w-6xl space-y-8 pb-12">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-caption uppercase tracking-wide text-text-quaternary">
-            {isGlobal ? "Global benchmark" : "Peer curriculum overview"}
-          </p>
           <h1 className="mt-1 text-heading-1 font-announce text-text-primary">
             {isGlobal ? "Global Topic Coverage" : "Peer Curriculum Overview"}
           </h1>
@@ -468,21 +426,10 @@ export function BenchmarkReportPage() {
       </header>
 
       {isGlobal && run.source_payload && <GlobalMethodSummary run={run} />}
-      {!isGlobal && run.source_payload && (
-        <section className="card p-6">
-          <h2 className="text-heading-3 font-announce text-text-primary">Interpretation boundary</h2>
-          <p className="mt-2 text-small text-text-secondary">
-            {run.source_payload.interpretation ?? "Descriptive curriculum overview only. No staff comparison or gap classification is used."}
-          </p>
-        </section>
-      )}
 
       {run.visualization_payload && (
         <section className="card p-6">
-          <h2 className="text-heading-3 font-announce text-text-primary">Research Area Overview</h2>
-          <p className="mb-4 mt-1 text-caption text-text-tertiary">
-            A two-dimensional exploratory view of similarity between research areas.
-          </p>
+          <h2 className="mb-4 text-heading-3 font-announce text-text-primary">Research Area Overview <InfoTip label="Research area plot">This two-dimensional projection shows approximate similarity. Use the original coverage distances for comparison.</InfoTip></h2>
           <UmapScatter payload={run.visualization_payload} />
         </section>
       )}
@@ -509,18 +456,18 @@ function GlobalMethodSummary({ run }: { run: BenchmarkRun }) {
   const selection = source.selection;
   return (
     <section className="card p-6">
-      <h2 className="text-heading-3 font-announce text-text-primary">Source and method</h2>
+      <h2 className="text-heading-3 font-announce text-text-primary">Source And Method</h2>
       <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-small text-text-secondary">
         <span>{source.provider ?? "OpenAlex"}</span>
         <span>{source.scope?.display_name ?? "Computer Science"}</span>
         {source.retrieved_at && <span>Retrieved {new Date(source.retrieved_at).toLocaleString()}</span>}
       </div>
       <dl className="mt-5 grid gap-x-8 gap-y-4 text-caption sm:grid-cols-2 lg:grid-cols-3">
-        <div><dt className="text-text-tertiary">Topic selection</dt><dd className="mt-1 text-text-secondary">Top {selection?.topics_per_subfield ?? 2} research-output topics per official subfield</dd></div>
-        <div><dt className="text-text-tertiary">Included work types</dt><dd className="mt-1 text-text-secondary">{selection?.work_types?.join(", ") ?? "Article, review, book, book chapter"}</dd></div>
-        <div><dt className="text-text-tertiary">Embedding model</dt><dd className="mt-1 break-words text-text-secondary">{source.embedding_model ?? "Unavailable"}</dd></div>
+        <div><dt className="text-text-tertiary">Topic Selection</dt><dd className="mt-1 text-text-secondary">Top {selection?.topics_per_subfield ?? 2} research-output topics per official subfield</dd></div>
+        <div><dt className="text-text-tertiary">Included Work Types</dt><dd className="mt-1 text-text-secondary">{selection?.work_types?.join(", ") ?? "Article, review, book, book chapter"}</dd></div>
+        <div><dt className="text-text-tertiary">Embedding Model</dt><dd className="mt-1 break-words text-text-secondary">{source.embedding_model ?? "Unavailable"}</dd></div>
         <div><dt className="text-text-tertiary">Comparison</dt><dd className="mt-1 text-text-secondary">{source.distance_formula ?? "Cosine distance to nearest internal cluster"}</dd></div>
-        <div><dt className="text-text-tertiary">Trend analysis</dt><dd className="mt-1 text-text-secondary">Not used</dd></div>
+        <div><dt className="text-text-tertiary">Trend Analysis</dt><dd className="mt-1 text-text-secondary">Not used</dd></div>
         <div><dt className="text-text-tertiary">Interpretation</dt><dd className="mt-1 text-text-secondary">{source.interpretation ?? "Administrator review required"}</dd></div>
       </dl>
     </section>
@@ -542,9 +489,7 @@ function GlobalEvidenceList({ items }: { items: BenchmarkWhiteSpace[] }) {
 
   return <div className="space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-4">
-      <p className="text-caption text-text-tertiary">
-        Higher distance means weaker semantic alignment, not an automatic staffing or curriculum gap. All results require administrator review.
-      </p>
+      <InfoTip label="Coverage distance definition">Higher distance means weaker semantic alignment with the nearest internal cluster.</InfoTip>
       <label className="text-caption text-text-secondary">
         Sort{" "}
         <select className="rounded border border-border-secondary bg-bg-deepest p-1" value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}>
@@ -558,20 +503,19 @@ function GlobalEvidenceList({ items }: { items: BenchmarkWhiteSpace[] }) {
       {ordered.map((item, index) => <li key={`${item.external_source_id}-${index}`} className="rounded-card border border-border-secondary bg-bg-deepest p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-body font-signature text-text-primary">{item.domain_label}</span>
-          <span className="text-caption text-status-amber">Pending administrator review</span>
         </div>
         <p className="mt-1 text-caption text-text-tertiary">
           {item.external_subfield ?? "Computer Science"}
-          {item.external_works_count == null ? "" : ` · ${item.external_works_count.toLocaleString()} research outputs`}
+          {item.external_works_count == null ? "" : `   ${item.external_works_count.toLocaleString()} research outputs`}
         </p>
         {item.source_excerpt && <p className="mt-3 leading-relaxed text-small text-text-secondary">{item.source_excerpt}</p>}
         <div className="mt-4 border-t border-border-secondary pt-4 text-caption text-text-tertiary">
-          <h4 className="font-signature text-text-secondary">Method and source details</h4>
+          <h4 className="font-signature text-text-secondary">Method And Source Details</h4>
           <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
-            <div><dt className="inline">Raw coverage distance: </dt><dd className="inline text-text-secondary">{item.displacement_score?.toFixed(3) ?? "Unavailable"}</dd></div>
-            <div><dt className="inline">Nearest internal cluster: </dt><dd className="inline text-text-secondary">{item.nearest_cluster_label ?? "Unavailable"}</dd></div>
-            <div><dt className="inline">OpenAlex source: </dt><dd className="inline text-text-secondary">{item.external_source_id ?? "Unavailable"}</dd></div>
-            <div><dt className="inline">OpenAlex topic updated: </dt><dd className="inline text-text-secondary">{item.external_updated_date ?? "Unavailable"}</dd></div>
+            <div><dt className="inline">Raw Coverage Distance: </dt><dd className="inline text-text-secondary">{item.displacement_score?.toFixed(3) ?? "Unavailable"}</dd></div>
+            <div><dt className="inline">Nearest Internal Cluster: </dt><dd className="inline text-text-secondary">{item.nearest_cluster_label ?? "Unavailable"}</dd></div>
+            <div><dt className="inline">OpenAlex Source: </dt><dd className="inline text-text-secondary">{item.external_source_id ?? "Unavailable"}</dd></div>
+            <div><dt className="inline">OpenAlex Topic Updated: </dt><dd className="inline text-text-secondary">{item.external_updated_date ?? "Unavailable"}</dd></div>
           </dl>
         </div>
       </li>)}
@@ -588,7 +532,7 @@ function PeerEvidenceList({ items }: { items: BenchmarkWhiteSpace[] }) {
 
   return <div className="space-y-4">
     <p className="text-small text-text-secondary">
-      {items.length} academic sections retained from the uploaded material. Administrative sections were automatically excluded. No staff matching or gap classification was performed.
+      {items.length} selected sections
     </p>
     <ul className="space-y-4">
       {ordered.map((item, index) => <li key={`${item.peer_filename}-${item.detected_section}-${index}`} className="rounded-card border border-border-secondary bg-bg-deepest p-5">

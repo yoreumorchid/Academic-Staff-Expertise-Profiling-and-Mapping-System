@@ -2,8 +2,8 @@
  * UC-7 — Administrator browses and searches the staff directory.
  *
  * Search semantics (per UC-7 alt flows):
- *   * The Filter dropdown is single-select. "All fields" performs a
- *     full-text deep scan across name, department, expertise tags and
+ *   * The Filter dropdown is single-select. "All Fields" performs a
+ *     case-insensitive substring search across name, department, expertise tags and
  *     publication metadata (backend ``category=all``).
  *   * Choosing a specific category (Name / Department / Expertise /
  *     Publications) restricts the search to that single field — staff
@@ -27,7 +27,7 @@ import type {
 import { Banner, EmptyState } from "./Profile";
 
 const FILTER_OPTIONS: { value: StaffSearchCategory; label: string }[] = [
-  { value: "all", label: "All fields" },
+  { value: "all", label: "All Fields" },
   { value: "name", label: "Name" },
   { value: "department", label: "Department" },
   { value: "expertise", label: "Expertise" },
@@ -156,7 +156,7 @@ export function StaffDirectoryPage() {
   }
 
   // Auto-open a profile when arriving from the global header dropdown
-  // (?open=<uuid>). This fulfils the UC-7 "click any card → jump to full
+  // (?open=<uuid>). This fulfils the UC-7 "click any card > jump to full
   // expertise page" contract.
   useEffect(() => {
     const id = params.get("open");
@@ -230,7 +230,7 @@ export function StaffDirectoryPage() {
 
   const scopeLabel =
     filter === "all"
-      ? "Full-text search across name, department, tags and publications."
+      ? "Search names, departments, expertise tags and publications. Name matches appear first."
       : `Search scoped to: ${
           FILTER_OPTIONS.find((o) => o.value === filter)?.label ?? filter
         }.`;
@@ -289,7 +289,7 @@ export function StaffDirectoryPage() {
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-caption text-text-tertiary">
+          <div className="text-small font-semibold text-text-secondary" role="status">
             {total === 0
               ? "0 results"
               : `${(page - 1) * DIRECTORY_PAGE_SIZE + 1}–${Math.min(page * DIRECTORY_PAGE_SIZE, total)} of ${total} results`}
@@ -307,7 +307,7 @@ export function StaffDirectoryPage() {
                 aria-selected={viewMode === m.value}
                 onClick={() => setViewMode(m.value)}
                 className={[
-                  "rounded-full px-3 py-1 text-label font-signature transition-colors",
+                  "rounded-full px-4 py-2 text-small font-semibold transition-colors",
                   viewMode === m.value
                     ? "bg-brand-green text-white"
                     : "text-text-tertiary hover:text-text-primary",
@@ -395,9 +395,6 @@ export function StaffDirectoryPage() {
                 >
                   {openProfile.full_name}
                 </h2>
-                <p className="mt-1 text-caption text-text-tertiary">
-                  Academic staff profile
-                </p>
               </div>
               <div className="flex gap-2">
                 <button
@@ -424,7 +421,7 @@ export function StaffDirectoryPage() {
             </header>
 
             <section className="rounded-comfy border border-border-secondary bg-bg-surface p-4">
-              <div className="mb-3 text-caption uppercase tracking-wide text-text-quaternary">
+              <div className="mb-3 text-caption capitalize tracking-wide text-text-quaternary">
                 Contact &amp; affiliation
               </div>
               <div className="space-y-3">
@@ -459,7 +456,7 @@ export function StaffDirectoryPage() {
             <ExpertiseOverview expertise={openProfile.expertise} />
 
             <div>
-              <div className="mb-2 text-caption uppercase tracking-wide text-text-quaternary">
+              <div className="mb-2 text-caption capitalize tracking-wide text-text-quaternary">
                 Publications
               </div>
               {openProfile.publications.length === 0 ? (
@@ -473,7 +470,7 @@ export function StaffDirectoryPage() {
                       </div>
                       <div className="text-caption text-text-tertiary">
                         {p.venue ?? "Venue n/a"}
-                        {p.publication_year && ` · ${p.publication_year}`}
+                        {p.publication_year && `   ${p.publication_year}`}
                       </div>
                     </li>
                   ))}
@@ -545,7 +542,7 @@ function ContactLine({
         <ContactIcon kind={kind} />
       </span>
       <div className="min-w-0 flex-1">
-        <div className="text-label uppercase tracking-wide text-text-quaternary">
+        <div className="text-label capitalize tracking-wide text-text-quaternary">
           {label}
         </div>
         <div className="break-words text-small text-text-secondary">{value}</div>
@@ -560,7 +557,7 @@ function ExpertiseOverview({ expertise }: { expertise: UserExpertiseTag[] }) {
     return (
       <section>
         <h3 className="text-heading-3 font-announce text-text-primary">
-          Expertise profile
+          Expertise Profile
         </h3>
         <div className="mt-3">
           <EmptyState text="No expertise areas are available yet." />
@@ -576,11 +573,8 @@ function ExpertiseOverview({ expertise }: { expertise: UserExpertiseTag[] }) {
     <section>
       <div>
         <h3 className="text-heading-3 font-announce text-text-primary">
-          Expertise profile
+          Expertise Profile
         </h3>
-        <p className="mt-1 text-caption text-text-tertiary">
-          Validated and higher-confidence areas are prioritized for strategic review.
-        </p>
       </div>
       <ol className="mt-4 space-y-2">
         {primary.map((item, index) => (
@@ -669,22 +663,18 @@ function StaffCard({
       {row.tag_labels.length > 0 && (
         <div className="border-t border-border-secondary pt-3">
           <div className="mb-2 flex items-center justify-between gap-3">
-            <div className="text-label uppercase tracking-wide text-text-quaternary">
+            <div className="text-label capitalize tracking-wide text-text-quaternary">
               Core expertise
             </div>
-            <div className="text-label text-text-quaternary">
-              Top {Math.min(3, row.tag_labels.length)} of {row.tag_labels.length}
-            </div>
+
           </div>
           <div className="space-y-1.5">
-            {row.tag_labels.slice(0, 3).map((t, index) => (
+            {row.tag_labels.slice(0, 3).map((t) => (
               <span
                 key={t}
                 className={[
                   "block rounded-comfy border px-3 py-2 text-small",
-                  index === 0
-                    ? "border-brand-green/40 bg-bg-secondary font-signature text-text-primary"
-                    : "border-border-secondary bg-bg-surface text-text-secondary",
+                  "border-border-secondary bg-bg-surface text-text-secondary",
                 ].join(" ")}
               >
                 {t}
@@ -769,7 +759,7 @@ function GroupList({
         <section key={key} className="card">
           <header className="mb-3 flex items-center justify-between">
             <div>
-              <div className="text-caption uppercase tracking-wide text-text-quaternary">
+              <div className="text-caption capitalize tracking-wide text-text-quaternary">
                 {groupLabel}
               </div>
               <h3 className="text-heading-3 font-announce text-text-primary">

@@ -109,7 +109,7 @@ export function TagRefinementPage() {
       if (validatedCount > 0) parts.push(`${validatedCount} tag(s) validated`);
       if (removedCount > 0) parts.push(`${removedCount} tag(s) removed`);
       if (addedCount > 0) parts.push(`${addedCount} label(s) added`);
-      setInfo(parts.join(" · "));
+      setInfo(parts.join("   "));
 
       await load();
     } catch (err) {
@@ -125,11 +125,7 @@ export function TagRefinementPage() {
         <h1 className="text-heading-1 font-announce text-text-primary">
           Expertise Tag Refinement
         </h1>
-        <p className="mt-2 max-w-2xl text-body-lg text-text-tertiary">
-          Confirm which AI-generated tags correctly represent your expertise
-          and remove those that don't. Validated tags are prioritised in your
-          CV and portfolio snapshot.
-        </p>
+        <p className="page-description">Validate or remove generated expertise tags and add your own custom tags.</p>
       </header>
 
       {error && <Banner kind="error">{error}</Banner>}
@@ -137,7 +133,7 @@ export function TagRefinementPage() {
 
       <section className="card">
         <h2 className="mb-4 text-heading-3 font-announce text-text-primary">
-          AI-generated tags
+          Expertise Tags
         </h2>
         {tags.length === 0 ? (
           <EmptyState text="No tags yet. Run a sync from Profile Overview." />
@@ -157,13 +153,13 @@ export function TagRefinementPage() {
                 >
                   <div className="flex items-center gap-3">
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-body text-text-primary">
                           {t.tag.canonical_label}
                         </span>
                         {alreadyValidated && (
-                          <span className="pill border-brand-green/50 text-brand-green">
-                            Validated
+                          <span className="inline-flex items-center gap-1 rounded-full border border-green-200 bg-green-100 px-2 py-0.5 text-caption font-semibold text-green-800">
+                            <span aria-hidden="true">✓</span> Validated
                           </span>
                         )}
                         {newlyValidated && !alreadyValidated && (
@@ -187,7 +183,7 @@ export function TagRefinementPage() {
                         </div>
                         <div className="inline-flex items-center gap-1">
                           <dt className="text-text-tertiary">Source</dt>
-                          <dd className="text-text-secondary">{t.source}</dd>
+                          <dd className="text-text-secondary">{{ ai: "AI", user_validated: "Staff Validated", user_added: "Custom", user: "Custom" }[t.source] ?? t.source.replaceAll("_", " ")}</dd>
                         </div>
                       </dl>
                     </div>
@@ -203,11 +199,7 @@ export function TagRefinementPage() {
                       </button>
                     ) : (
                       <>
-                        {alreadyValidated ? (
-                          <span className="text-caption text-brand-green">
-                            Validated
-                          </span>
-                        ) : (
+                        {!alreadyValidated && (
                           <button
                             type="button"
                             className={
@@ -239,7 +231,7 @@ export function TagRefinementPage() {
 
       <section className="card">
         <h2 className="mb-4 text-heading-3 font-announce text-text-primary">
-          Add custom labels
+          Add Custom Labels
         </h2>
         <p className="mb-3 text-caption text-text-tertiary">
           Add expertise labels that weren't surfaced by the AI pipeline.
@@ -292,19 +284,19 @@ export function TagRefinementPage() {
                   {validateIds.size} validation(s)
                 </span>
               )}
-              {validateIds.size > 0 && removeIds.size > 0 && " · "}
+              {validateIds.size > 0 && removeIds.size > 0 && "   "}
               {removeIds.size > 0 && (
                 <span className="text-status-red">
                   {removeIds.size} removal(s)
                 </span>
               )}
-              {removeIds.size + validateIds.size > 0 && addLabels.length > 0 && " · "}
+              {removeIds.size + validateIds.size > 0 && addLabels.length > 0 && "   "}
               {addLabels.length > 0 && (
                 <span className="text-brand-violet">
                   {addLabels.length} label(s)
                 </span>
               )}
-              {" → "}
+              {" > "}
               <span className="text-text-secondary">{remainingCount} tag(s) after save</span>
             </>
           ) : (

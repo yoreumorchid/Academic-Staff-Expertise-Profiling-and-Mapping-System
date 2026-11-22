@@ -531,6 +531,7 @@ class StaffProfileDetail(StaffDirectoryEntry):
 class InternalExpertiseDepartment(BaseModel):
     name: str
     staff_count: int
+    staff_names: List[str]
 
 
 class InternalExpertiseArea(BaseModel):
@@ -565,7 +566,7 @@ class StaffSearchQuery(BaseModel):
     category: Optional[str] = Field(
         default=None,
         pattern="^(all|name|expertise|publication|department)$",
-        description="UC-7 alt flow — global header search category. 'all' performs a full-text scan across name, department, expertise, and publication metadata.",
+        description="UC-7 alt flow — global header search category. 'all' matches case-insensitive substrings across name, department, expertise, and publication metadata; name matches rank first.",
     )
     page: int = Field(default=1, ge=1)
     page_size: int = Field(default=24, ge=1, le=100)

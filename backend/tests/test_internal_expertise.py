@@ -116,7 +116,7 @@ def test_input_permutation_preserves_user_vector_and_cluster_alignment() -> None
     assert np.allclose(baseline.centroids, repeated.centroids)
 
 
-def test_internal_overview_reports_area_coverage_without_exposing_staff_names() -> None:
+def test_internal_overview_reports_exact_staff_membership() -> None:
     profiles = tuple(build_staff_profiles([
         _evidence("u1", "AI", [1.0, 0.0], confidence=1.0, validated=True),
         _evidence("u2", "Vision", [0.9, 0.1], confidence=0.8, validated=False),
@@ -131,6 +131,7 @@ def test_internal_overview_reports_area_coverage_without_exposing_staff_names() 
             selected_k=2,
             silhouette=0.75,
         ),
+        name_by_user={"u1": "Zoe", "u2": "Alice", "u3": "Bo"},
         total_academic_staff=4,
         total_departments=2,
         department_by_user={"u1": "Computing", "u2": "Computing", "u3": "Engineering"},
@@ -154,6 +155,29 @@ def test_internal_overview_reports_area_coverage_without_exposing_staff_names() 
     assert overview["areas"][0]["staff_count"] == 2
     assert overview["areas"][0]["share"] == pytest.approx(2 / 3)
     assert overview["areas"][0]["departments"] == [
-        {"name": "Computing", "staff_count": 2}
+        {"name": "Computing", "staff_count": 2, "staff_names": ["Alice", "Zoe"]}
     ]
-    assert "user_label" not in str(overview)
+    assert overview["areas"][1]["departments"][0]["staff_names"] == ["Bo"]
+
+def test_dashboard_keeps_specific_tags_separate_from_shared_parent() -> None:
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from app.services.internal_expertise import load_internal_expertise
+
+    user = SimpleNamespace(full_name="Example Staff", department="Computing")
+    def link(label, confidence=0.9):
+        return SimpleNamespace(user_id="u1", user=user, confidence=confidence,
+            validated=False, tag=SimpleNamespace(canonical_label=label,
+                parent_label="Software Engineering", embedding=[1.0, 0.0]))
+    links = [link("Software Testing"), link("Requirements Engineering"),
+             link("Software Testing"), link("Unconfirmed Topic", 0.2)]
+    session = SimpleNamespace(execute=AsyncMock(side_effect=[
+        SimpleNamespace(one=lambda: (1, 1)),
+        SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: links)),
+    ]))
+    dataset = asyncio.run(load_internal_expertise(session, include_clusters=False))
+    result = summarize_internal_expertise(dataset)
+    assert [area["label"] for area in result["areas"]] == ["Requirements Engineering", "Software Testing"]
+    assert all(area["staff_count"] == 1 for area in result["areas"])
+    assert all(area["departments"][0]["staff_names"] == ["Example Staff"] for area in result["areas"])

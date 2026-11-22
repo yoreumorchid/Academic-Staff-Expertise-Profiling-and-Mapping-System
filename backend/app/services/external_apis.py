@@ -170,28 +170,39 @@ class OpenAlexClient:
     async def fetch_works_by_author(
         self, openalex_author_id: str, *, max_works: int = 1000
     ) -> List[Dict[str, Any]]:
-        """Return all works attributed to an OpenAlex author using cursor pagination.
+        """Return bounded author works using keyless-compatible basic pagination.
 
         Stops after *max_works* to guard against unusually large profiles.
+        Basic paging supports at most 10,000 results; the application uses 1,000.
         Each returned dict has the same shape as ``fetch_work_by_doi`` output.
         """
+        if max_works <= 0:
+            return []
+        if max_works > 10_000:
+            raise ValueError("Author retrieval is limited to 10,000 works.")
         url = f"{self._settings.openalex_api_base}/works"
         all_works: List[Dict[str, Any]] = []
-        cursor: Optional[str] = "*"
-        while cursor and len(all_works) < max_works:
-            params = self._params(**{
-                "filter": f"authorships.author.id:{openalex_author_id}",
-                "per_page": "200",
-                "cursor": cursor,
-            })
-            async with httpx.AsyncClient(timeout=30.0) as client:
+        page = 1
+        # Keep page size fixed: shrinking the last page changes its offset.
+        page_size = 100
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            while len(all_works) < max_works:
+                params = self._params(**{
+                    "filter": f"authorships.author.id:{openalex_author_id}",
+                    "per_page": str(page_size),
+                    "page": str(page),
+                })
                 response = await _request_with_retry(
                     client, "GET", url, service_label="OpenAlex",
                     params=params, headers={"Accept": "application/json"},
                 )
-            data = response.json()
-            all_works.extend(data.get("results", []))
-            cursor = (data.get("meta") or {}).get("next_cursor")
+                data = response.json()
+                batch = data.get("results", [])
+                all_works.extend(batch[:max_works - len(all_works)])
+                total = (data.get("meta") or {}).get("count")
+                if len(batch) < page_size or (total is not None and page * page_size >= total):
+                    break
+                page += 1
         return all_works
 
     async def fetch_computer_science_benchmark_topics(

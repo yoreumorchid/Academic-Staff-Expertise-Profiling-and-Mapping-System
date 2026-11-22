@@ -113,30 +113,30 @@ export function ExportSnapshotPage() {
       {error && <Banner kind="error">{error}</Banner>}
       {info && <Banner kind="success">{info}</Banner>}
 
-      <section className="card flex flex-wrap items-center gap-4">
-        <label className="inline-flex items-center gap-2 text-small text-text-secondary">
+      <section className="card flex flex-wrap items-center justify-between gap-4">
+        <label className="inline-flex items-center gap-3 text-small font-semibold text-text-secondary">
           <input
             type="checkbox"
             checked={useDefaults}
             onChange={(e) => setUseDefaults(e.target.checked)}
           />
-          Let the system choose the top tags &amp; recent publications
+          Use Top Tags And Recent Publications
         </label>
-        <div className="ml-auto inline-flex items-center gap-2">
-          <span className="text-caption text-text-tertiary">Format</span>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-3"><span className="label !mb-0">Format</span>
           <select
-            className="input w-28"
+            aria-label="Format" className="input !w-32 h-12"
             value={format}
             onChange={(e) => setFormat(e.target.value as "pdf" | "docx")}
           >
             <option value="pdf">PDF</option>
             <option value="docx">DOCX</option>
-          </select>
+          </select></label>
           <button
             type="button"
-            className="btn-primary"
+            className="btn-primary h-12"
             onClick={generate}
-            disabled={busy}
+            disabled={busy || isEmptySelection}
           >
             {busy ? "Generating…" : "Generate & Download"}
           </button>
@@ -145,7 +145,7 @@ export function ExportSnapshotPage() {
 
       <section className="card">
         <h2 className="text-heading-3 font-announce text-text-primary">
-          Expertise tags
+          Expertise Tags
         </h2>
         <p className="mb-3 mt-1 text-small text-text-tertiary">
           Select the expertise areas to include in the snapshot.
@@ -233,7 +233,7 @@ export function ExportSnapshotPage() {
 
       <section className="card">
         <h2 className="mb-3 text-heading-3 font-announce text-text-primary">
-          Academic background
+          Academic Background
         </h2>
         {background.length === 0 ? (
           <EmptyState text="No background records available." />
@@ -251,8 +251,8 @@ export function ExportSnapshotPage() {
                   <div>
                     <div className="text-body text-text-primary">{b.title}</div>
                     <div className="text-caption text-text-tertiary">
-                      {b.category} · {b.organization ?? "—"} · {b.start_date}
-                      {b.end_date ? ` → ${b.end_date}` : " → present"}
+                      {b.category}   {b.organization ?? "—"}   {b.start_date}
+                      {b.end_date ? ` > ${b.end_date}` : " > present"}
                     </div>
                   </div>
                 </li>

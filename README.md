@@ -22,9 +22,10 @@ measurement justifies it.
 > controlled UAT package—not a production-readiness claim—until the outstanding
 > QA, sync-recovery, restore-drill, security, and load evidence is completed.
 
-**Next work:** start LIT-01, METHOD-01 and DESIGN-01; prepare UAT-01 recruitment
-in parallel. The initial REVIEW-01 feedback mapping is already in this README
-and must be updated as evidence arrives.
+**Next work:** pilot staff expertise accuracy and acceptance review under
+[the fresh-data protocol](backend/evaluation/STAFF_REVIEW_PROTOCOL.md), then
+collect responses. LIT-01, METHOD-01 and DESIGN-01 are documented; continue UI and validation work alongside recruitment.
+The initial REVIEW-01 mapping below must be updated as evidence arrives.
 
 - [Execution order and completion status](#execution-order-and-status)
 - [Supervisor and panel feedback mapping](#feedback-sources-and-scope-boundaries)
@@ -35,7 +36,7 @@ and must be updated as evidence arrives.
 
 Read these files before changing a module:
 
-1. `AGENTS.md` (local and intentionally gitignored) - engineering rules, KISS
+1. `AGENTS.md` (tracked in this repository) - engineering rules, KISS
    constraints, testing expectations, and the definition of done when this file
    is available in the working environment.
 2. This README - current implementation status, decisions, known gaps, and
@@ -116,6 +117,185 @@ injection framework is not currently justified.
 | External data | ORCID and OpenAlex |
 | Export | ReportLab PDF and python-docx DOCX generation |
 
+## UAT Status Placement Follow-up - 2026-11-22
+
+Validated badges now appear beside the expertise tag name; the action column
+contains only available actions. Removed the information buttons beside Total
+Staff, Total Expertise Tags and Top Expertise Areas as requested. Counting rules
+are unchanged and remain documented below.
+
+## Dashboard Totals And Compact Controls - 2026-11-22
+
+Dashboard now displays Total Staff and Total Expertise Tags using the existing
+internal-overview response. Staff counts active academic staff including dual-role
+staff; tags count distinct validated/threshold-qualified canonical labels across
+the whole cohort, not only the top 12 chart rows. Info tips state both definitions.
+The staff table heading has 20px separation from its header row. View-switch
+buttons and validated badges use smaller typography/padding; publication titles
+use 16px type. The abstract filter uses a compact native select and an inset
+chevron, with smaller expanded options while preserving native keyboard behavior.
+
+Verified in the existing authenticated Chrome tab: dashboard totals (12 staff,
+261 qualifying tags), table spacing, compact view controls, validated badge,
+publication titles and expanded filter. Frontend production build passed.
+No backend/API/schema changes. UC-6 display and UC-9/11 presentation notes updated;
+report UI screenshots should be refreshed when the report is available.
+
+## Search And Navigation UAT Follow-up - 2026-11-22
+
+Implemented and checked in the existing authenticated Chrome tab:
+
+- All Fields searches case-insensitive substrings in names, departments,
+  canonical expertise labels, and publication titles/venues/DOIs. It is not a
+  linguistic full-text index. Name and All Fields queries now rank exact names,
+  whole-word name matches, name substrings, then other-field matches; ties use
+  case-insensitive name and ID for stable pagination. Searching `ong` returns
+  DR ONG first in the current database and browser.
+- The result count is larger, bold and aligned opposite View By. Header identity
+  is larger, the brand is green, and dual-role controls read My Academic Profile
+  and Faculty Administration. Profile check time/result occupy separate lines
+  inside the Personal Information card, keeping the page heading compact.
+- Validated tags use a green check badge. Publications can be filtered by All
+  Publications, Missing Abstract or Abstract Available; current live results are
+  38 total, 8 missing and 30 available.
+- Dashboard chart and staff-by-department table are separate cards.
+- Staff sidebar order: profile, publications, tag refinement, background, export,
+  account. Administrative order: dashboard, staff, course mapping, grant mapping,
+  benchmarking, gap analysis, registrations, account; only authorized modules
+  appear. This moves from understanding expertise to applying it and managing
+  administration, without changing portfolio permissions.
+
+Verification: 15 targeted staff-search tests passed, PostgreSQL ranking sample
+and live directory query passed, frontend production build passed. Existing
+Chrome checks cover search, result count, profile spacing, publication filters,
+validated badge, header, navigation and separate Dashboard cards. Final user
+acceptance remains open.
+No database migration. Report update: UC-7 search ranking, UC-9 abstract filtering,
+and interface/navigation usability; the report file was unavailable.
+
+Further UAT review items (observed, not changed in this pass):
+
+- At narrow desktop window widths, the fixed sidebar and header controls crowd
+  the content; consider a collapsible sidebar/responsive header.
+- Long expertise names are truncated on the chart axis; check whether the hover
+  details and full table labels are sufficient or whether wrapped labels help.
+- Returning between dual-role views remembers the route, but directory search
+  terms and publication filters reset when the page remounts; decide whether
+  these temporary filters should also be restored.
+
+## UAT Revision — 2026-11-22
+
+Implemented in source; browser acceptance remains pending:
+
+- Shared heading/control capitalization and stronger table headers; replace visual
+  field separators with spacing and navigation arrows with `>`.
+- Registration uses six department choices (the four existing labels plus
+  Multimedia Computing and Data Science), live password requirement bullets,
+  and inline field errors. Email/ORCID conflicts identify the field, including
+  insert races; unknown persistence conflicts retain a recoverable general error.
+- Reset/change-password, background dates, mapping inputs and abstract inputs
+  share inline validation feedback. Incorrect current passwords no longer trigger
+  the global expired-session modal.
+- Dual-role users alone see separate My Academic Profile / Faculty Administration controls. Header
+  identity is separated from switching, and search tag overflow counts stay inline.
+- Dashboard removes the repeated overview heading and three secondary cards.
+  Bars are non-interactive, details appear beside the pointer, the axis label is
+  bold/right-aligned, and Department Counts remains visible as a table.
+- Information tips open on hover/focus and close on pointer exit/blur/Escape;
+  touch users can open them by tapping and dismiss by moving focus away.
+- Pending-registration detail groups, report-history headings, staff cards,
+  export controls and colored concise sync status badges are restyled.
+
+Verification: `npm run build` passed; targeted registration-conflict and security
+checks passed (12 tests). No schema migration. Browser automation could not
+connect (browser access host unavailable); visual acceptance is not claimed.
+
+### UAT Follow-up — Dashboard And Visual Verification
+
+2026-11-22: Dashboard now focuses on coverage and the people behind it. The four
+headline statistics, Total column and repeated department counts after bars are
+removed. Hover details use one department per line. The table lists staff names,
+three initially per cell with Show More/Show Less for longer lists. Counts still
+exist in the API for compatibility; staff_names is an additive response field.
+
+Header shows name, logout and (dual-role only) My Academic Profile/Faculty Administration controls. Switching
+returns to the last visited page in that view during the mounted session, leaving
+shared Account Settings in place. It does not preserve unsaved form drafts.
+Information icons are explicitly lowercase and 16px; input labels share stronger
+14px/600 typography. Password requirements display green checks when met and
+crosses otherwise, with accessible state text.
+
+Visual verification in Chrome at a 1536x816 window using isolated local synthetic
+data: dashboard layout and name lists, multiline hover details, small lowercase
+info icon, empty/partial/all-met password states, grant-form label hierarchy and
+Admin > Staff > Admin returning to Research Grant Mapping were observed.
+This is UI verification, not live faculty-data or full UAT acceptance.
+Targeted internal-expertise tests: 6 passed. Frontend production build passed.
+Report sections affected: UC-6 Navigation/Dashboard, Data Presentation,
+UC-1/4 Password Feedback and Usability Evaluation. No database migration.
+
+### Staff-page UAT Follow-up — 2026-11-22
+
+Profile check time and no-change result occupy separate lines. Sync history uses
+New Data Added (green) and No New Data (neutral), separates the Tags/time columns,
+and names the timestamp Finished Time. Buttons use a 600-weight Segoe UI/Arial
+stack. Sidebar items reserve the active border width and stay on one line.
+Export options form a compact, vertically centered toolbar. View By controls are
+larger. Publications missing abstracts appear first, retaining the API's year
+ordering within each group. Publication/tag introductions are short capability
+summaries in small muted text; duplicate tag validation markers and redundant
+background/account instructions are removed. Sources display AI/Custom/Staff Validated.
+
+Dashboard now groups by canonical_label, not parent_label. This exposes specific
+capabilities such as Software Testing separately from Requirements Engineering,
+rather than merging both into Software Engineering. domain and parent_label remain
+stored; no tag data, mapping formula or benchmark vectors were rewritten. Existing
+canonical tags can themselves be broad (Software Engineering exists with no parent),
+so this is not a rigorously uniform taxonomy level. Do not silently discard those
+staff or claim the frequency chart establishes a strategic staffing gap.
+
+Verification used the user's existing authenticated Chrome tab on localhost:5173,
+not synthetic fixtures: Export alignment, selected sidebar labels, tag descriptions
+and source labels, missing-abstract-first publications, profile timestamp line breaks,
+green/neutral history statuses, Finished Time spacing, enlarged View By and live
+Dashboard were inspected. Existing six internal-expertise tests and the new specific-
+tag aggregation test passed; production frontend build passed. No migration.
+Report handoff: UC-6 dashboard granularity/limitations, UC-9 ordering, UC-11 tag
+feedback and Usability Evaluation. Formal human acceptance remains open.
+
+### Next UAT Checks And Decisions
+
+- [ ] Registration: staff, pure administrator and dual-role registration; all six
+  department options; missing/invalid fields; existing email and ORCID; correction
+  and resubmission. Confirm current four department spellings match faculty usage.
+- [ ] Header: long names, multiple portfolios, narrow laptop widths, single-role
+  versus dual-role, and long search tags with a visible overflow count.
+- [ ] Dashboard: tooltip visibility on top/bottom rows, horizontal table scrolling,
+  zero counts, many departments, and matching chart/table totals.
+- [ ] Pending Registrations: compare pure-admin, staff and dual-role details;
+  ensure actions remain easy to associate with the correct person.
+- [ ] Info tips: pointer entry/exit, Tab, Escape and touch; inspect right-edge
+  tooltips and containers that might clip them on small screens.
+- [ ] Export: automatic selection versus manual selection. Candidate follow-up:
+  disable or hide manual choices while automatic selection is on, to avoid the
+  impression that both modes are combined. Current behavior awaits user review.
+- [ ] Similar explanatory copy remains in Publications (page and supplement
+  dialog), Account Settings and Export selection sections. Decide which copy to
+  remove or relocate to contextual information tips.
+- [ ] Staff profile confidence percentages and numbered expertise lists: decide
+  whether these imply an unsupported rank/accuracy interpretation; consider
+  neutral lists or contextual definitions.
+- [ ] Peer-upload and CSV-import multi-file/row errors: review whether a compact
+  per-file/per-row error list is clearer than the current operation-level banner.
+- [x] Department staff names: confirmed by the user on 2026-11-22. The existing
+  signed-in overview now returns `staff_names` per area/department, derived from
+  the same eligible staff IDs as counts. Names remain separate even for namesakes;
+  repeated expertise links do not duplicate a person. No contact details added.
+
+Report handoff: update UC-1 registration UI, UC-4 field errors, UC-6 dashboard,
+UC-7 staff presentation, UC-18 export UI, and Usability Evaluation with observed
+UAT outcomes after the next review. This revision does not close formal UAT/QA.
+
 ## Functional Progress
 
 Status meanings:
@@ -133,7 +313,7 @@ Status meanings:
 | UC-3 Login | Implemented | JWT login, pending-account rejection, role-aware redirect data, dual-role data, and first-login sync enqueueing exist. First-login behavior has focused tests. |
 | UC-4 Reset/change password | Implemented | Forgot/reset/change flows and email delivery exist. Only SHA-256 digests of high-entropy reset tokens are stored; new requests revoke earlier links, and invalid/expired links have focused tests. |
 | UC-5 Notification email | Implemented | SMTP-backed registration and password-reset notifications plus notification logging exist. Delivery depends on valid SMTP configuration. |
-| UC-6 Role-based dashboard | Implemented | Portfolio-derived sidebars, staff/admin view selection, dual-role toggle, and backend portfolio checks exist. The administrator Strategic Dashboard presents a benchmark-independent overview of the most represented expertise areas, profile coverage, staff and department reach, and concise concentration/data-gap signals without exposing individual assignments. |
+| UC-6 Role-based dashboard | Implemented | Portfolio-derived sidebars, staff/admin view selection, dual-role toggle, and backend portfolio checks exist. The Dashboard presents expertise coverage by department and exact staff membership. Redundant headline statistics and secondary cards are removed. |
 | UC-7 Consult staff profiles | Implemented / final acceptance pending | SQL category/department filtering, stable pagination, aggregate counts and detail views exist. Faculty Administrators have faculty-wide access; department is a filter. PERF-01 is recorded complete; QA-01 remains. |
 | UC-8 Generate expertise profiles | Implemented | ORCID identity resolution, OpenAlex publication harvesting, abstract processing, SciBERT extraction, LLM normalization, tag embedding, and persistence exist. Quality still depends on evaluation and tuning. |
 | UC-9 Supplement abstract | Implemented | Staff can enter an abstract or upload validated, size-limited PDF/DOCX text; embeddings/tags are refreshed. |
@@ -447,6 +627,10 @@ encryption at rest, or production readiness.
 - Database pool sizing uses SQLAlchemy defaults. This is acceptable until a load
   test establishes an appropriate deployment-specific value.
 - There is no general response cache and no API rate limiter yet.
+- Fresh-data pilot paging issue resolved 2026-11-14: author works now use
+  supported basic paging (100/page, existing 1,000-work default cap). Eight
+  targeted tests passed and the previously failing profile fetched all 233
+  works in a separate live follow-up. See [follow-up evidence](backend/evaluation/reports/staff_review_followup_20261114.md).
 - Auditability is limited to selected records such as sync jobs and notification
   logs; there is no comprehensive administrator audit trail.
 - Focused tests exist for sync, security, search, uploads, benchmarking and other critical paths. Their presence does not close end-to-end acceptance, real concurrent database submissions, worker recovery or human evaluation.
@@ -491,10 +675,10 @@ and additional pilot gates; the first milestone does not close the whole task.
 | Order | Priority | Task | Status | Deliverable |
 |---|---|---|---|---|
 | 1A | P0 | REVIEW-01 | Partial | Map feedback to tasks, evidence and report sections; initial matrix is below. |
-| 1B | P0 | LIT-01 | Pending | Cited related-system/method comparisons and a specific research gap. |
-| 1C | P0 | METHOD-01 | Partial | Actual NLP pipeline, model roles, staff aggregation and AI boundaries. |
-| 1D | P0 | DESIGN-01 | Partial | Requirement-to-test traceability, architecture diagrams and workload assumptions. |
-| 1E, parallel | P0 | UAT-01 | Pending | Feedback instruments and recruitment of approximately 3-5 participants. |
+| 1B | P0 | LIT-01 | Complete | Primary-source system/method comparisons and bounded local research gap in evaluation/RELATED_WORK.md. |
+| 1C | P0 | METHOD-01 | Complete | Actual pipeline, model roles, aggregation and limitations in evaluation/PIPELINE_METHOD.md. |
+| 1D | P0 | DESIGN-01 | Complete | UC traceability, component/sequence diagrams and proposed workload/targets in docs/DESIGN_TRACEABILITY.md. |
+| 1E, parallel | P0 | UAT-01 | Partial | Fresh-data staff pilot materials; user requests 5-8 FCSIT candidates across departments. Recruitment and management review remain. |
 | 2A | P0 | UI-01 | Partial | Clear identity, active view, portfolio and last-successful-update information. |
 | 2B | P0 | UI-02 | Partial | Guided workflows and department composition in the expertise chart. |
 | 2C | P0 | PEER-02 | Pending | Confirm peer input scope and validate overview filtering on representative material. |
@@ -534,7 +718,7 @@ do not authorize email sending, data resets or implementation of every suggestio
 
 | Feedback | Response tasks | Current evidence / closure |
 |---|---|---|
-| Panel 1: no related-work comparison | LIT-01 | Pending cited comparison. |
+| Panel 1: no related-work comparison | LIT-01 | Completed 2026-11-14: [system and method comparisons](backend/evaluation/RELATED_WORK.md); report integration awaits report source. |
 | Panel 1: deployment for a huge audience | DESIGN-01, SYNC-01, DEPLOY-01, PERF-02; PERF-03 if justified | Queue/package exist; measured capacity and recovery remain. |
 | Panel 1: all modules developed using AI | METHOD-01, DESIGN-01 | Ambiguous; distinguish AI-assisted development from runtime AI and clarify if needed. |
 | Panel 1: problem clearly presented | LIT-01, DESIGN-01 | Positive feedback; strengthen comparison/traceability, not a problem rewrite. |
@@ -575,9 +759,16 @@ is a suggested total target, not a requirement for five in each role.
 - Resolve ambiguous comments if they materially change scope. Do not infer
   requirements solely from panel members' teaching specialisms.
 
-#### [ ] LIT-01 - Compare Related Systems and Research Methods
+#### [x] LIT-01 - Compare Related Systems and Research Methods
 
-**Status:** Pending. **Source:** Panel 1. **Report:** Related Work / Research Gap.
+**Status:** Complete 2026-11-14. **Source:** Panel 1. **Report:** Related Work / Research Gap.
+
+Evidence: [Related systems and research methods](backend/evaluation/RELATED_WORK.md)
+compares UMExpert, VIVO, Elements Discovery and a documented Pure deployment,
+then expert-retrieval models, SciBERT, SBERT, SPECTER and SciRepEval. Sources were
+opened and checked; undocumented features are labelled unknown. The local
+research question and evaluation comparisons are explicit without claiming
+invented algorithmic novelty. Documentation-only work; no software tests needed.
 
 **Goal:** establish what existing work solves and what this project contributes.
 
@@ -591,9 +782,9 @@ is a suggested total target, not a requirement for five in each role.
   unknown rather than assuming absence.
 - Explain a specific gap and bounded contribution; avoid unsupported novelty claims.
 
-#### [ ] METHOD-01 - Explain the NLP Pipeline and AI Responsibilities
+#### [x] METHOD-01 - Explain the NLP Pipeline and AI Responsibilities
 
-**Status:** Partial; code and preliminary descriptions exist.
+**Status:** Complete 2026-11-14; [actual pipeline and synthetic walkthrough](backend/evaluation/PIPELINE_METHOD.md). Implementation documentation, not accuracy validation.
 **Source:** Panel 2 and supervisor. **Report:** Methodology / NLP / Implementation.
 
 **Acceptance criteria:**
@@ -614,9 +805,9 @@ is a suggested total target, not a requirement for five in each role.
 - Explain source coverage/topic granularity. Provider replacement and an admin
   configuration UI are not required by this task.
 
-#### [ ] DESIGN-01 - Trace Requirements and Define the Deployment Workload
+#### [x] DESIGN-01 - Trace Requirements and Define the Deployment Workload
 
-**Status:** Partial; use cases and architecture exist.
+**Status:** Complete 2026-11-14; [traceability, diagrams and declared workload](docs/DESIGN_TRACEABILITY.md). Capacity and end-to-end acceptance are not yet measured.
 **Source:** Panel 1. **Report:** Requirements / System Design / Deployment.
 
 **Acceptance criteria:**
@@ -634,13 +825,17 @@ is a suggested total target, not a requirement for five in each role.
 
 #### [ ] UAT-01 - Prepare Feedback Materials and Recruit Participants
 
-**Status:** Pending; no completed outreach record reviewed.
+**Status:** Partial; fresh-data staff review protocol and collection tooling
+prepared on 2026-11-14. Recruitment, pilot responses and management instruments
+remain outstanding; no outreach has been sent.
 **Source:** supervisor. **Report:** Evaluation Design / Participants.
 
 **Acceptance criteria:**
 
-- Aim for approximately 3-5 participants with academic and management perspectives
-  appropriate to the outputs; report actual recruitment and sample limitations.
+- The supervisor suggested approximately 3-5 participants overall. The user's
+  2026-11-14 decision is to prepare 5-8 FCSIT staff across departments, preferably
+  with larger publication histories; management feedback remains a separate
+  activity. Report actual recruitment and sample limitations.
 - Prepare separate staff tag feedback and management ranking/coverage feedback
   materials, source evidence, task instructions and consistent questions.
 - Pilot the questions. User feedback is not algorithm gold truth unless collected
@@ -650,12 +845,43 @@ is a suggested total target, not a requirement for five in each role.
   requested. This task record does not authorize an agent to send emails.
 - Keep identifiable invitations/responses private; track follow-ups and permissions.
 
+The [staff review protocol](backend/evaluation/STAFF_REVIEW_PROTOCOL.md) separates
+independent self-description, accuracy judgements, tag acceptance and algorithm
+metrics. Existing ORCID IDs may be reused after source verification; database
+expertise tags and publications are excluded. Generate fresh predictions before
+optimizing runtime, recording stage timings during the same pilot. Identifiable
+materials and raw runs are kept in ignored `backend/evaluation/private/`.
+This preparation does not close UAT-02, NLP-01 or a performance benchmark.
+
+**Current distribution:** seven complete profiles across four departments in
+`backend/evaluation/private/2026-11-14/FCSIT_staff_review_20261114_v2.zip`.
+P01-P06 retain original predictions; P07 uses a separate successful follow-up.
+No participant responses or outreach yet.
+
+**Original baseline (preserved):** six complete profiles across four FCSIT
+departments, using 161 freshly retrieved abstracts, produced 222 unedited tags
+in 34 successful LLM batches. One additional candidate failed at OpenAlex cursor
+pagination and has no generated-tag review. The six successful profiles took
+1,299.5 seconds in total; 90.6% was LLM normalization. These timings exclude
+queue wait, tag embedding and database persistence. See the
+[baseline evidence](backend/evaluation/reports/staff_review_pilot_20261114.md)
+and the private `backend/evaluation/private/2026-11-14/packets/START_HERE.html`
+for individual English forms and invitations. Four focused tooling tests passed.
+Human accuracy/acceptance results, outreach and management review remain pending.
+
 ### Phase 2 - Improve User Flows and Review Them
 
 #### [ ] UI-01 - Clarify Roles, Active Views and Update Times
 
 **Status:** Partial; dual-role switching and completion timestamps exist.
 **Source:** supervisor 09:03-14:28. **Report:** UC-6/12 / UI Design.
+
+2026-11-14 implementation: Academic view / Administration switch with
+pressed state, account role and portfolio labels, and the latest successful
+check found in recent personal history beside the update action. Failed latest
+attempts are separate. Dual-role personal history is now filtered to that user.
+History is capped at 50 jobs: absence of a success is not labelled "never synced".
+Browser and unfamiliar-user validation remain pending.
 
 **Acceptance criteria:**
 
@@ -669,14 +895,19 @@ is a suggested total target, not a requirement for five in each role.
 
 #### [ ] UI-02 - Guide Analytical Workflows and Show Department Composition
 
-**Status:** Partial; pages and a single-color aggregate chart exist.
+**Status:** Partial; department-stacked chart, legend, expandable counts and
+accessible counting-rule information added 2026-11-14. Unfamiliar-user review
+remain pending. The analytical-page content pass was implemented on 2026-11-14: redundant module explanations and defensive status copy removed; source/score definitions use keyboard- and touch-operable information controls. Frontend build passed. Browser automation connection was unavailable, so visual acceptance is not claimed.
 **Source:** supervisor 31:07-31:52, 34:38-34:55.
 **Report:** UC-6/13-17 / UI / Usability.
 
 **Acceptance criteria:**
 
-- Explain each analytical page's purpose, input, prerequisites, next action and
-  result interpretation in user language.
+- Make purpose, inputs and next actions apparent through layout, concise labels
+  and states. Follow AGENTS.md's frontend content rules: no repeated subtitle,
+  module explanation, generic disclaimer, per-button essay or long empty state.
+  Keep interpretation details in accessible information-icon tooltips only
+  when omission could cause a wrong decision.
 - Review loading, empty, disabled, duplicate, failure and recovery states without
   introducing another job mechanism.
 - Show department composition within expertise areas using counts, consistent
@@ -731,7 +962,12 @@ discoveries. Correct unsupported conclusions under NLP-02/03 and DOC-01.
 
 #### [ ] NLP-01 - Repair and Freeze the Golden-Set Evaluation Protocol
 
-**Status:** Partial; datasets and scripts exist.
+**Status:** Partial; [draft v0.2 protocol](backend/evaluation/GOLD_PROTOCOL.md)
+and metric-v2 repairs added 2026-11-14. Publication evaluation now uses one-to-one
+semantic matching, document-macro and pooled-micro metrics, and explicit LLM
+failure output. Independent annotation, instruction pilot and held-out freeze
+remain pending; legacy provider evaluation is not yet aligned.
+Verification: `tests/test_tag_evaluation_metrics.py` ? 9 passed.
 **Depends on:** METHOD-01 and pilot annotation, supported by UAT-01 recruitment.
 **Report:** Dataset / Annotation / Evaluation Methodology.
 
@@ -894,6 +1130,23 @@ proposed until stakeholder-approved and validated.
 **Status:** Partial; queue/deduplication exist, operational evidence remains.
 **Depends on:** DESIGN-01 workload. **Report:** UC-8/12 / Concurrency / Performance.
 
+**2026-11-14 focused development and evaluation:** retryable provider failures
+now keep the same job `QUEUED` during the existing 30/60-second Celery backoff,
+preserving the active-job constraint and UI guard. Exhausted retries, permanent
+HTTP failures and retry-publication failures become terminal `FAILED` results.
+Terminal failed jobs are no longer restarted by duplicate delivery; a manual
+retry creates a new job. Delivery claims use a row lock before committing
+`RUNNING`. No schema or frontend contract changes were needed.
+
+`tests/test_sync_retry.py` and `tests/test_sync_queue.py`: **18 passed**.
+The existing isolated PostgreSQL concurrency check produced one queued job and
+four conflicts from five simultaneous same-user submissions, and five separate
+jobs for five different users. See [focused evidence and remaining gaps](backend/evaluation/reports/sync_retry_20261114.md).
+Broker/worker crash recovery, concurrent worker delivery, stale-job recovery,
+and first/repeat-sync end-to-end timings remain unverified; SYNC-01 stays partial.
+Report updates: UC-8/12 exception flows, Concurrency, Operational Recovery,
+and Evaluation/Limitations when the report source is restored.
+
 **Additional supervisor/panel acceptance criteria:**
 
 - Test different users concurrently as well as repeated submissions by one user;
@@ -979,6 +1232,11 @@ be checked complete.
 ### Phase 6 - Close Acceptance, Documentation and Demonstration
 
 #### [ ] QA-01 - Critical End-to-End Acceptance Pass
+
+2026-11-14 focused regression: UC-11 now validates the remaining tags before
+committing edits, so rejecting removal of the final tag does not persist that
+removal. `tests/test_expertise_refine_transaction.py`: 2 passed; live browser
+and concurrent database acceptance remain pending.
 
 **Status:** Partial; focused tests exist, final acceptance remains. **Depends on:** feature/UAT fixes and SYNC-01; retain phase-5 evidence.
 
@@ -1461,7 +1719,7 @@ required for this internal maintainability refactor.
 
 ```text
 expertise-insight/
-|-- AGENTS.md                         # Local agent rules; intentionally ignored
+|-- AGENTS.md                         # Engineering and frontend design rules
 |-- README.md                         # Current status and task handoff document
 |-- use_cases.md                      # UC-1 through UC-18 specification
 |-- compose.yaml                      # Redis service for local development
@@ -1508,6 +1766,9 @@ Generated build copies are not source code and must remain ignored. Local
 
 UC-15 works with OpenAlex basic access and does not require IEEE credentials.
 An OpenAlex API key is optional for a larger request allowance.
+UC-8 author works use supported basic paging, 100 per page with a default
+1,000-work cap; a key is optional for this path. Later cursor pages have
+separate key requirements; the author-works client no longer uses cursors.
 
 ### 1. Configure PostgreSQL
 

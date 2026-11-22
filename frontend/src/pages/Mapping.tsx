@@ -1,3 +1,4 @@
+import { FieldError } from "./Auth";
 /**
  * UC-13 + UC-14 — Ingest a course or grant specification and produce a
  * ranked list of matching academic staff (cosine + spreading activation).
@@ -7,7 +8,7 @@
  * /admin/mapping/grant remain semantically distinct in the sidebar.
  */
 import { FormEvent, useEffect, useState } from "react";
-import { api, extractApiError } from "../api/client";
+import { api, extractApiError, extractFieldErrors } from "../api/client";
 import type {
   MappingReport,
   DocumentPreview,
@@ -17,16 +18,15 @@ import type {
   StaffDirectoryPage,
 } from "../types";
 import { Banner, EmptyState } from "./Profile";
+import { InfoTip } from "../components/InfoTip";
 import { DocumentSectionPreview, getDocumentSelectionUsage } from "./DocumentSectionPreview";
 
 function MappingWorkspace({
   specType,
   title,
-  description,
 }: {
   specType: SpecificationType;
   title: string;
-  description?: string;
 }) {
   const [draftTitle, setDraftTitle] = useState("");
   const [draftText, setDraftText] = useState("");
@@ -36,6 +36,7 @@ function MappingWorkspace({
   const [specs, setSpecs] = useState<SpecIngestResponse[]>([]);
   const [report, setReport] = useState<MappingReport | null>(null);
   const [staffIndex, setStaffIndex] = useState<Record<string, StaffDirectoryEntry>>({});
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [textBusy, setTextBusy] = useState(false);
@@ -87,8 +88,9 @@ function MappingWorkspace({
 
   async function submitText(event: FormEvent) {
     event.preventDefault();
+    setFieldErrors({});
     if (!draftTitle.trim() || draftText.trim().length < 80) {
-      setError("Provide a title and at least 80 characters of specification text.");
+      setFieldErrors({ title: !draftTitle.trim() ? "Enter a title." : "", raw_text: draftText.trim().length < 80 ? "Enter at least 80 characters." : "" });
       return;
     }
     setTextBusy(true);
@@ -105,7 +107,9 @@ function MappingWorkspace({
       setDraftText("");
       await loadSpecs();
     } catch (err) {
-      setError(extractApiError(err, "Could not save the specification."));
+      const fields = extractFieldErrors(err);
+      if (Object.keys(fields).length) setFieldErrors(fields);
+      else setError(extractApiError(err, "Could not save the specification."));
     } finally {
       setTextBusy(false);
     }
@@ -113,11 +117,11 @@ function MappingWorkspace({
 
   async function previewFile() {
     if (!draftFile || !draftTitle.trim()) {
-      setError("Provide both a title and a file.");
+      setFieldErrors({ title: !draftTitle.trim() ? "Enter a title." : "", file: !draftFile ? "Select a PDF or DOCX file." : "" });
       return;
     }
     if (draftFile.size > 10 * 1024 * 1024) {
-      setError("The specification file must not exceed 10 MiB.");
+      setFieldErrors({ file: "The file must not exceed 10 MiB." });
       return;
     }
     setFileBusy(true);
@@ -130,7 +134,7 @@ function MappingWorkspace({
       setSelectedSections(new Set(data.sections.filter((s) => s.included_by_default).map((s) => s.id)));
       setInfo("Review the extracted sections, then save the selected content.");
     } catch (err) {
-      setError(extractApiError(err, "Preview failed."));
+      setFieldErrors({file: extractApiError(err, "Preview failed.")});
     } finally {
       setFileBusy(false);
     }
@@ -189,17 +193,13 @@ function MappingWorkspace({
         <h1 className="text-heading-1 font-announce text-text-primary">
           {title}
         </h1>
-        {description && (
-          <p className="mt-2 max-w-2xl text-body-lg text-text-tertiary">
-            {description}
-          </p>
-        )}
+
       </header>
 
       {error && <Banner kind="error">{error}</Banner>}
       {info && <Banner kind="success">{info}</Banner>}
 
-      <form onSubmit={submitText} className="card space-y-3">
+      <form noValidate onSubmit={submitText} className="card space-y-3">
         <div>
           <label className="label">Title</label>
           <input
@@ -207,7 +207,7 @@ function MappingWorkspace({
             value={draftTitle}
             onChange={(e) => setDraftTitle(e.target.value)}
             required
-          />
+          /><FieldError id="spec-title-error" message={fieldErrors.title} />
         </div>
         <div>
           <label className="label">Specification text (≥ 80 characters)</label>
@@ -215,7 +215,7 @@ function MappingWorkspace({
             className="input min-h-[140px]"
             value={draftText}
             onChange={(e) => setDraftText(e.target.value)}
-          />
+          /><FieldError id="spec-raw_text-error" message={fieldErrors.raw_text} />
         </div>
         <div className="flex justify-end">
           <button type="submit" className="btn-primary" disabled={textBusy}>
@@ -224,23 +224,18 @@ function MappingWorkspace({
         </div>
 
         <div className="border-t border-border-secondary pt-3">
-          <p className="text-caption text-text-tertiary">
-            Or upload a PDF / DOCX (maximum 10 MiB). You will review extracted
-            sections and the analysis limit before saving:
-          </p>
+          <label htmlFor="specification-file" className="label">Specification Document</label>
+          <p className="text-caption text-text-tertiary">PDF / DOCX, up to 10 MiB</p>
           <div className="mt-2">
             <input
+              id="specification-file"
               type="file"
               accept=".pdf,.docx"
               onChange={(e) => { setDraftFile(e.target.files?.[0] ?? null); setFilePreview(null); }}
               className="text-small text-text-secondary"
-            />
+            /><FieldError id="spec-file-error" message={fieldErrors.file} />
           </div>
-          {draftFile && !draftTitle.trim() && (
-            <p className="mt-2 text-caption text-status-amber">
-              Please fill in the Title field above before uploading.
-            </p>
-          )}
+
           <div className="mt-3 flex justify-end">
             <button
               type="button"
@@ -257,10 +252,10 @@ function MappingWorkspace({
 
       <section className="card">
         <h2 className="mb-3 text-heading-3 font-announce text-text-primary">
-          Saved specifications
+          Saved Specifications
         </h2>
         {specs.length === 0 ? (
-          <EmptyState text="No specifications have been saved yet." />
+          <EmptyState text="No saved specifications." />
         ) : (
           <ul className="divide-y divide-border-secondary">
             {specs.map((s) => {
@@ -275,7 +270,7 @@ function MappingWorkspace({
                     <div className="text-caption text-text-tertiary">
                       {s.source_filename ?? "text input"}
                       {hasReport && (
-                        <span className="ml-2 text-brand-green">· Matched</span>
+                        <span className="ml-2 text-brand-green">  Matched</span>
                       )}
                     </div>
                   </div>
@@ -345,9 +340,6 @@ function MappingWorkspace({
             <p className="text-body font-signature text-text-primary">
               Finding matching staff…
             </p>
-            <p className="text-caption text-text-tertiary">
-              Comparing the document with staff expertise profiles. This may take a moment.
-            </p>
           </div>
         </div>
       )}
@@ -382,12 +374,12 @@ function MappingWorkspace({
               </button>
             </header>
             {report.entries.length === 0 ? (
-              <EmptyState text="No academic staff met the minimum semantic threshold." />
+              <EmptyState text="No matching staff found." />
             ) : (
               <div className="space-y-6">
                 {/* Section 1: Spec Title */}
                 <div>
-                  <div className="text-caption uppercase tracking-wide text-text-quaternary mb-1">
+                  <div className="text-caption capitalize tracking-wide text-text-quaternary mb-1">
                     Specification Title
                   </div>
                   <h3 className="text-heading-3 font-announce text-text-primary">
@@ -397,7 +389,7 @@ function MappingWorkspace({
 
                 {/* Section 2: Spec Content */}
                 <div>
-                  <div className="text-caption uppercase tracking-wide text-text-quaternary mb-1">
+                  <div className="text-caption capitalize tracking-wide text-text-quaternary mb-1">
                     Specification Content
                   </div>
                   <p className="text-small text-text-secondary leading-relaxed whitespace-pre-line max-h-40 overflow-y-auto">
@@ -407,11 +399,11 @@ function MappingWorkspace({
 
                 {/* Section 3: Match Results */}
                 <div>
-                  <div className="text-caption uppercase tracking-wide text-text-quaternary mb-2">
+                  <div className="text-caption capitalize tracking-wide text-text-quaternary mb-2">
                     Match Results
                   </div>
                   <table className="min-w-full divide-y divide-border-secondary text-small">
-                    <thead className="text-caption uppercase tracking-wide text-text-quaternary">
+                    <thead className="text-caption capitalize tracking-wide text-text-quaternary">
                       <tr>
                         <th className="px-2 py-2 text-left font-signature">Rank</th>
                         <th className="px-2 py-2 text-left font-signature">Staff</th>
@@ -447,19 +439,12 @@ function MappingWorkspace({
                       })}
                     </tbody>
                   </table>
-                  <details className="mt-3 text-caption text-text-tertiary">
-                    <summary className="cursor-pointer">Method details</summary>
-                    <p className="mt-1">
-                      Content Match is the cosine similarity score. Expertise
-                      Connection is the spreading-activation score. Overall
-                      Match combines both measures for ranking.
-                    </p>
-                  </details>
+                  <InfoTip label="Match score definitions">Content Match weights tag similarity by confidence. Expertise Connection uses shared expertise links. Overall Match combines them at 70% and 30% to rank staff.</InfoTip>
                 </div>
 
                 {/* Section 4: AI Analysis */}
                 <div>
-                  <div className="text-caption uppercase tracking-wide text-text-quaternary mb-2">
+                  <div className="text-caption capitalize tracking-wide text-text-quaternary mb-2">
                     AI Analysis
                   </div>
                   {report.summary ? (
@@ -468,7 +453,7 @@ function MappingWorkspace({
                     </p>
                   ) : (
                     <p className="text-caption text-text-quaternary italic">
-                      Explanation will appear here once generated.
+                      No explanation available.
                     </p>
                   )}
                 </div>

@@ -75,7 +75,8 @@ async def refine_expertise(
     if added_labels:
         await _add_custom_tags(session, actor.id, added_labels)
 
-    await session.commit()
+    # Validate the resulting state before making any edits durable.
+    await session.flush()
 
     remaining_stmt = (
         select(UserExpertiseTag)
@@ -88,6 +89,7 @@ async def refine_expertise(
             "A profile requires at least one expertise tag for institutional "
             "visibility. Add or restore a tag before saving.",
         )
+    await session.commit()
     return [expertise_link_to_out(link) for link in remaining]
 
 

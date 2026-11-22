@@ -3,26 +3,22 @@ import { api, extractApiError } from "../api/client";
 import type { InternalExpertiseOverview } from "../types";
 import { Banner, EmptyState } from "./Profile";
 
-function percent(value: number): string {
-  return `${Math.round(value * 100)}%`;
-}
-
 function shortLabel(label: string): string {
   return label.length > 34 ? `${label.slice(0, 31)}...` : label;
 }
 
-function OverviewMetric({ label, value }: { label: string; value: number | string }) {
-  return (
-    <div className="bg-bg-panel px-4 py-3">
-      <dt className="text-label uppercase tracking-wide text-text-quaternary">{label}</dt>
-      <dd className="mt-1 text-heading-3 font-announce text-text-primary">{value}</dd>
-    </div>
-  );
+function StaffNames({ names }: { names: string[] }) {
+  const [expanded, setExpanded] = useState(false);
+  return <><ul className="space-y-1.5">{(expanded ? names : names.slice(0, 3)).map((name, index) => <li key={`${name}-${index}`} className="text-small text-text-secondary">{name}</li>)}</ul>
+    {names.length > 3 && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="mt-2 text-caption font-semibold text-brand-green">{expanded ? "Show Less" : `Show ${names.length - 3} More`}</button>}</>;
 }
 
 function ExpertiseAreaChart({ overview }: { overview: InternalExpertiseOverview }) {
-  const [hover, setHover] = useState<string | null>(null);
+  const [hover, setHover] = useState<{ area: InternalExpertiseOverview["areas"][number]; x: number; y: number } | null>(null);
   const areas = overview.areas;
+  const departments = [...new Set(areas.flatMap((area) => area.departments.map((department) => department.name)))].sort();
+  const colors = ["#3b784b", "#3975a5", "#a46621", "#8653a1", "#ad4a64", "#278580", "#77703a", "#526077"];
+  const colorFor = (name: string) => colors[departments.indexOf(name) % colors.length];
   const width = 900;
   const left = 250;
   const right = 150;
@@ -41,7 +37,7 @@ function ExpertiseAreaChart({ overview }: { overview: InternalExpertiseOverview 
   const xFor = (value: number) => left + (value / axisMax) * chartWidth;
 
   return (
-    <div>
+    <div className="relative">
       <svg
         viewBox={`0 0 ${width} ${height}`}
         className="w-full rounded-comfy bg-bg-deepest"
@@ -60,42 +56,61 @@ function ExpertiseAreaChart({ overview }: { overview: InternalExpertiseOverview 
             </g>
           );
         })}
-        <text x={width - right} y={height - 6} textAnchor="end" fontSize="12" fill="#6b7079">
-          Number of staff profiles
+        <text x={width - 12} y={height - 6} fontWeight="700" textAnchor="end" fontSize="12" fill="#6b7079">
+          Number Of Staff Profiles
         </text>
         {areas.map((area, index) => {
           const y = top + index * rowHeight;
           const barWidth = (area.staff_count / axisMax) * chartWidth;
-          const detail = `${area.label}: ${area.staff_count} staff across ${area.department_count} department${area.department_count === 1 ? "" : "s"}`;
+          const detail = `${area.label}: ${area.staff_count} staff`;
+          let offset = 0;
           return (
             <g
               key={area.label}
-              tabIndex={0}
               aria-label={detail}
-              onMouseEnter={() => setHover(detail)}
-              onFocus={() => setHover(detail)}
-              onBlur={() => setHover(null)}
+              onMouseLeave={() => setHover(null)}
+              onMouseMove={(event) => setHover({ area, x: Math.min(event.clientX + 16, window.innerWidth - 304), y: Math.max(8, Math.min(event.clientY + 12, window.innerHeight - (80 + area.departments.length * 36))) })}
             >
-              <title>{detail}</title>
+              
               <text x={left - 14} y={y + 21} textAnchor="end" fontSize="13" fill="#3d4148">
                 {shortLabel(area.label)}
               </text>
-              <rect x={left} y={y + 7} width={barWidth} height={22} rx={5} fill="#3b784b" fillOpacity={0.9} />
+              {[...area.departments].sort((a, b) => a.name.localeCompare(b.name)).map((department) => {
+                const x = xFor(offset);
+                offset += department.staff_count;
+                return <rect key={department.name} x={x} y={y + 7} width={(department.staff_count / axisMax) * chartWidth} height={22} fill={colorFor(department.name)} />;
+              })}
               <text x={Math.min(left + barWidth + 10, width - right + 8)} y={y + 22} fontSize="12" fontWeight="600" fill="#3d4148">
-                {area.staff_count} staff ({area.department_count} dept)
+                {area.staff_count} staff
               </text>
             </g>
           );
         })}
       </svg>
-      <p className="mt-2 min-h-5 text-caption text-text-secondary">
-        {hover ?? "Hover or focus a bar for its full coverage summary."}
-      </p>
+      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-caption text-text-secondary" aria-label="Departments">
+        {departments.map((name) => <li key={name} className="flex items-center gap-2"><span aria-hidden="true" className="h-3 w-3 rounded-sm" style={{ backgroundColor: colorFor(name) }} />{name}</li>)}
+      </ul>
+      {hover && <div role="tooltip" className="pointer-events-none fixed z-50 w-72 rounded-comfy border border-border-secondary bg-white p-3 text-small shadow-floating" style={{ left: hover.x, top: hover.y }}><div className="mb-2 font-semibold">{hover.area.label}</div><dl className="space-y-2">{hover.area.departments.map(department => <div key={department.name} className="flex justify-between gap-4"><dt className="!normal-case">{department.name}</dt><dd className="shrink-0 font-semibold">{department.staff_count}</dd></div>)}</dl></div>}
+
     </div>
   );
 }
 
-export function InternalExpertisePanel({ embedded = false }: { embedded?: boolean }) {
+function ExpertiseStaffTable({ overview }: { overview: InternalExpertiseOverview }) {
+  const areas = overview.areas;
+  const departments = [...new Set(areas.flatMap(area => area.departments.map(department => department.name)))].sort();
+  return (      <section className="card text-small text-text-secondary">
+        <h4 className="text-heading-3 font-announce">Staff By Expertise And Department</h4>
+        <div className="mt-5 overflow-x-auto">
+          <table className="min-w-full text-left [&_th]:p-3 [&_td]:p-3 [&_tbody_tr]:border-b [&_tbody_tr]:border-border-secondary">
+            <thead><tr><th className="p-2">Expertise Area</th>{departments.map((name) => <th className="p-2" key={name}>{name}</th>)}</tr></thead>
+            <tbody>{areas.map((area) => <tr key={area.label} className="align-top"><th scope="row" className="p-2 font-normal">{area.label}</th>{departments.map((name) => <td className="min-w-44" key={name}>{area.departments.find(department => department.name === name) ? <StaffNames names={area.departments.find(department => department.name === name)!.staff_names} /> : <span className="text-text-quaternary" aria-label="No staff">—</span>}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      </section>);
+}
+
+export function InternalExpertisePanel(_props: { embedded?: boolean }) {
   const [overview, setOverview] = useState<InternalExpertiseOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -116,67 +131,41 @@ export function InternalExpertisePanel({ embedded = false }: { embedded?: boolea
     return <div className="card text-small text-text-tertiary">Loading expertise overview…</div>;
   }
 
-  const usableShare = overview.total_academic_staff
-    ? overview.profiles_with_usable_expertise / overview.total_academic_staff
-    : 0;
-  const leadingArea = overview.areas[0] ?? null;
-  const broadestArea = overview.areas.reduce(
-    (best, area) => !best || area.department_count > best.department_count ? area : best,
-    overview.areas[0] ?? null,
-  );
-
   return (
-    <section className="space-y-4">
-      <h2 className={`${embedded ? "text-heading-3" : "text-heading-2"} font-announce text-text-primary`}>
-        Faculty Expertise Overview
-      </h2>
+    <section className="space-y-6">
+      <dl className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="card flex items-center justify-between gap-4">
+          <dt className="flex items-center gap-2 text-small font-semibold text-text-secondary">
+            Total Staff
 
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-border-secondary bg-border-secondary shadow-subtle lg:grid-cols-4">
-        <OverviewMetric label="Academic staff" value={overview.total_academic_staff} />
-        <OverviewMetric label="Departments" value={overview.total_departments} />
-        <OverviewMetric label="Profile coverage" value={percent(usableShare)} />
-        <OverviewMetric label="Expertise areas" value={overview.total_expertise_areas} />
+          </dt>
+          <dd className="text-heading-2 font-semibold tabular-nums">{overview.total_academic_staff.toLocaleString()}</dd>
+        </div>
+        <div className="card flex items-center justify-between gap-4">
+          <dt className="flex items-center gap-2 text-small font-semibold text-text-secondary">
+            Total Expertise Tags
+
+          </dt>
+          <dd className="text-heading-2 font-semibold tabular-nums">{overview.total_expertise_areas.toLocaleString()}</dd>
+        </div>
       </dl>
 
       {overview.areas.length === 0 ? (
         <div className="card">
-          <EmptyState text="No validated or sufficiently confident expertise areas are available yet." />
+          <EmptyState text="No expertise data yet." />
         </div>
       ) : (
         <>
           <div className="card space-y-3">
-            <div>
-              <h3 className="text-heading-3 font-announce text-text-primary">Most represented expertise areas</h3>
-              <p className="text-caption text-text-tertiary">
-                The chart can show up to the 12 most represented areas.
-              </p>
+            <div className="flex items-center gap-2">
+              <h3 className="text-heading-3 font-announce text-text-primary">Top Expertise Areas</h3>
+
             </div>
             <ExpertiseAreaChart overview={overview} />
           </div>
+          <ExpertiseStaffTable overview={overview} />
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div className="card">
-              <div className="text-label uppercase tracking-wide text-text-quaternary">Widest staff coverage</div>
-              <div className="mt-2 font-signature text-text-primary">{leadingArea?.label}</div>
-              <p className="mt-1 text-caption text-text-tertiary">
-                {leadingArea?.staff_count} staff ({leadingArea?.department_count} dept)
-              </p>
-            </div>
-            <div className="card">
-              <div className="text-label uppercase tracking-wide text-text-quaternary">Broadest department reach</div>
-              <div className="mt-2 font-signature text-text-primary">{broadestArea?.label}</div>
-              <p className="mt-1 text-caption text-text-tertiary">
-                Present across {broadestArea?.department_count ?? 0} departments
-              </p>
-            </div>
-            <div className="card">
-              <div className="text-label uppercase tracking-wide text-text-quaternary">Profile data gap</div>
-              <div className="mt-2 font-signature text-text-primary">{overview.profiles_without_usable_expertise} profiles</div>
-              <p className="mt-1 text-caption text-text-tertiary">
-                Active staff without usable expertise data for this overview
-              </p>
-            </div>
-          </div>
+
         </>
       )}
 

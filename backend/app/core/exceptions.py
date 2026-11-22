@@ -66,6 +66,12 @@ class ExternalServiceError(DomainError):
     status_code = 503
     code = "external_service_unavailable"
 
+    @property
+    def retryable(self) -> bool:
+        """Retry connectivity failures and temporary HTTP responses only."""
+        status = self.details.get("status_code")
+        return status is None or status in (408, 429) or 500 <= status < 600
+
 
 def _envelope(code: str, message: str, details: Dict[str, Any] | None) -> Dict[str, Any]:
     return {"error": {"code": code, "message": message, "details": details or {}}}

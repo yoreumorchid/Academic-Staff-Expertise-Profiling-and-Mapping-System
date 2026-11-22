@@ -19,14 +19,14 @@ router = APIRouter(prefix="/expertise", tags=["expertise"])
 @router.get(
     "/internal",
     response_model=InternalExpertiseOverview,
-    summary="UC-6 — View the current internal expertise capability clusters.",
+    summary="UC-6 — View the current staff coverage of specific expertise tags.",
 )
 async def get_internal_expertise(
     session: AsyncSession = Depends(get_session),
     actor: User = Depends(get_current_user),
 ) -> InternalExpertiseOverview:
     # Authentication is intentionally the only visibility boundary. The
-    # response is aggregate and does not disclose individual assignments.
+    # response includes public staff names, as confirmed for the dashboard.
     del actor
     dataset = await load_internal_expertise(session, include_clusters=False)
     return InternalExpertiseOverview.model_validate(

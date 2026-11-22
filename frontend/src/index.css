@@ -59,12 +59,30 @@ body {
   }
   /* Sidebar floating-card hover effect. */
   .sidebar-item {
-    @apply flex items-center gap-2 rounded-comfy px-4 py-3 text-small
+    @apply flex items-center gap-2 rounded-comfy border-l-4 border-transparent px-4 py-3 text-small
            font-announce text-text-secondary transition-all duration-150
            hover:-translate-y-px hover:bg-white hover:text-text-primary
            hover:shadow-floating focus:outline-none focus:shadow-focus;
   }
   .sidebar-item-active {
-    @apply bg-white text-brand-green shadow-floating border-l-4 border-brand-green;
+    @apply bg-white text-brand-green shadow-floating border-l-brand-green;
   }
 }
+
+/* UAT: headings and controls use word-initial capitals; prose/data retain casing. */
+h1, h2, h3, h4, h5, h6, thead th, .label, button, nav a, dt, summary { text-transform: capitalize; }
+thead th { background: #e9eef0; color: #202c36; font-size: 0.875rem; font-weight: 700; letter-spacing: normal; }
+thead { text-transform: none; }
+
+/* Field labels share the same hierarchy on mapping and other forms. */
+.label { color: #202c36; font-size: 0.875rem; font-weight: 600; }
+
+/* Consistent action typography; reserve icon typography for information controls. */
+button:not([aria-controls]), .btn-primary, .btn-ghost {
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-weight: 600;
+  font-style: normal;
+  letter-spacing: 0;
+}
+.sidebar-item { white-space: nowrap; font-size: 0.875rem; }
+.page-description { margin-top: 0.5rem; font-size: 0.8125rem; line-height: 1.5; color: #6b7079; }

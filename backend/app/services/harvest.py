@@ -126,12 +126,21 @@ class HarvestService:
         await self._session.refresh(job)
         return job
 
-    async def run_job(self, job_id: UUID) -> SyncJob:
+    async def run_job(
+        self, job_id: UUID, *, retry_external_errors: bool = False
+    ) -> SyncJob:
         """Execute one queued job. The database row is the source of truth."""
-        job = await self._session.get(SyncJob, job_id)
+        # Serialize delivery claims until RUNNING is committed. A plain get()
+        # lets two workers both observe QUEUED and start the same pipeline.
+        job = (await self._session.execute(
+            select(SyncJob).where(SyncJob.id == job_id).with_for_update()
+            .execution_options(populate_existing=True)
+        )).scalar_one_or_none()
         if job is None:
             raise NotFoundError("Sync job not found.")
-        if job.status in (SyncJobStatus.SUCCEEDED, SyncJobStatus.NO_NEW_DATA):
+        if job.status in (
+            SyncJobStatus.SUCCEEDED, SyncJobStatus.NO_NEW_DATA, SyncJobStatus.FAILED
+        ):
             return job
         if (
             job.status == SyncJobStatus.RUNNING
@@ -168,7 +177,16 @@ class HarvestService:
             job.progress_stage = "completed"
         except ExternalServiceError as exc:
             await self._session.rollback()
-            await self._mark_failed(job_id, exc.message)
+            if retry_external_errors and exc.retryable:
+                # Keep the active-job invariant and UI guard during backoff.
+                job = await self._session.get(SyncJob, job_id)
+                job.status = SyncJobStatus.QUEUED
+                job.progress_stage = "queued"
+                job.finished_at = None
+                job.error_message = None
+                await self._session.commit()
+            else:
+                await self._mark_failed(job_id, exc.message)
             raise
         except Exception as exc:  # noqa: BLE001
             await self._session.rollback()

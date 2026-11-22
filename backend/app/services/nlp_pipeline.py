@@ -6,10 +6,9 @@ extraction from publication abstracts.
 
 This module exposes a single coroutine, :func:`extract_keywords`, that
 runs SciBERT against a passage and returns the top-N most salient
-candidate phrases. The implementation uses an attention-based saliency
-strategy combined with token-level filtering to avoid stopwords and
-sub-word fragments — sufficient as upstream input for the LLM-based
-semantic normalization pass implemented in :mod:`app.services.llm_normalize`.
+candidate phrases. The implementation ranks mean-pooled SciBERT embeddings
+by abstract-to-phrase cosine similarity plus a bounded frequency bonus,
+with token filtering and phrase suppression before LLM normalization.
 
 Heavy model objects are lazily loaded into a process-wide singleton and
 inference is dispatched to a worker thread (transformer forward passes

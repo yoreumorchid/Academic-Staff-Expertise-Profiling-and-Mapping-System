@@ -1,144 +1,74 @@
-# LLM Provider Evaluation: Model Selection Rationale and Comparative Analysis
+# LLM evaluation status and method
 
-## 1. Motivation
+Reconciled 2026-11-14 (NLP-02 / DOC-01). No provider winner is established.
+Older expected rankings, price tables and claims of independently human-labelled
+gold data were unsupported and have been removed. Historical reports remain
+unchanged and must be interpreted under their original metric definitions.
 
-The system relies on an LLM for **terminology normalisation** — mapping raw SciBERT-extracted
-phrases (e.g., "CNN", "convnet") to canonical expertise labels ("Computer Vision") that follow
-academic CV conventions.  The default provider is **DeepSeek** (deepseek-chat, ~USD 0.14/0.28
-per 1M input/output tokens) because it is significantly cheaper than GPT-4o-mini (~USD 0.15/0.60).
-Panel reviewers have appropriately questioned: *"Is DeepSeek's quality acceptable? What if it
-returns wrong results?"*  This section presents a quantitative comparative evaluation.
+## Current responsibilities
 
-## 2. Evaluation Design
+SciBERT extracts candidate phrases; the configured OpenAI-compatible LLM
+normalizes them into broader labels. A separate sentence-transformer computes
+shared embeddings. The configuration default is gpt-4o-mini; the fresh staff
+pilot used the configured alias deepseek-flash. Neither alias establishes an
+immutable provider revision or proves superiority. Temperature 0.1 is not a
+reproducibility guarantee. Exact model settings and source coverage are described
+in ../backend/evaluation/PIPELINE_METHOD.md.
 
-**Compared providers:** DeepSeek-V3, GPT-4o-mini, Gemini 2.0 Flash — each run through the
-identical production pipeline (`llm_normalize.normalize_keywords()`) against the same gold set.
+The application parses JSON and has code-fence/array handling; it does not
+universally enforce provider-native structured output. Per-batch normalization
+failure may be skipped in harvest; it does not mean all raw phrases are safely
+persisted as equivalent expertise. Mapping/Gap explanations are distinct from
+normalization and do not determine deterministic numerical scores.
 
-**Gold standard:** `evaluation/datasets/gold_tags.jsonl` — 27 publications (19 CS, 8 Social
-Science), 3–7 human-annotated expertise tags per paper (mean 5.2), the same dataset used by
-Study 1 (`eval_nlp.py`).
+## Provider comparison tooling: metric v2
 
-**Metrics reported per provider:**
+`evaluation/scripts/eval_llm.py` now:
 
-| Metric | Definition |
-|--------|-----------|
-| Hard/Soft Precision, Recall, F1 | Exact string match after canonicalisation; cosine ≥ 0.70 for semantic equivalence |
-| Success Rate | Fraction of papers where the LLM returned parseable JSON |
-| Latency (p50/p95) | End-to-end time per paper (SciBERT + LLM) |
-| Cost / 1 000 papers | Estimated from ~1200 input + ~350 output tokens per paper |
-| Error categorisation | `json_parse_error`, `api_timeout`, `empty_response`, `api_other` |
+- extracts raw phrases once per selected paper, then reuses identical inputs for
+  each configured provider in the requested order;
+- uses the same canonicalization and one-to-one maximum matching as eval_nlp;
+- reports document-macro P/R/F1 and pooled-micro TP/FP/FN;
+- counts normalization failures as empty predictions against the gold labels;
+- records all normalization-attempt durations, including failures; extraction
+  and evaluator embeddings are outside that timer;
+- applies a configurable whole-attempt deadline (default 180 seconds, including
+  client retries); reports p95 only for at least 20 attempts and max separately;
+- restores environment/factory configuration after a provider run, and explicitly
+  overrides an absent base URL so production .env routing cannot leak into it;
+- aborts on evaluator embedding failures rather than double-counting the paper
+  as both a provider success and a provider failure;
+- leaves cost unavailable because actual token usage and dated model-specific
+  prices have not been collected. Unknown cost is not zero cost.
 
-**Implementation:** `evaluation/scripts/eval_llm.py` temporarily overrides the LLM factory's
-environment variables per provider, runs the full SciBERT → LLM pipeline, restores original
-config after each provider — zero cross-contamination.
+Four focused provider metric/environment tests passed on 2026-11-14. These are
+synthetic software regression checks, not a live comparative experiment.
 
-## 3. Defensive Measures (Already in Production)
+## Conditions before a formal experiment
 
-1. Array-wrapping: DeepSeek occasionally wraps JSON in `[{...}]` instead of `{...}`.
-   The double-parse fallback in `llm_normalize.py` (lines 356–364) unwraps transparently.
+Use the independently annotated, frozen development/test protocol in
+../backend/evaluation/GOLD_PROTOCOL.md. The inherited semantic threshold 0.70 is
+development-only. Report exact scores, auxiliary semantic scores, failure rates
+and human error analysis separately. Reliability does not establish factual
+expertise accuracy; semantic similarity is not staff acceptance.
 
-2. Markdown code fences: Stripped before JSON parsing (lines 347–352).  Both providers
-   may do this; DeepSeek and Gemini more frequently than GPT-4o-mini.
+Select at least two available model configurations after checking official
+availability, terms and prices at run time. Freeze dataset membership, prompts,
+raw phrase inputs, model/revision, temperature, timeout/retry conditions and run
+order. Run paired comparisons; consider alternating order/repeated passes to
+separate transient provider latency from a model effect. Do not tune on the
+held-out examples or select a provider from a pre-written preference.
 
-3. Graceful degradation: If any LLM call fails, the pipeline falls back to raw SciBERT
-   keywords — data ingestion is never blocked.  The mapping report summary (UC-14) is
-   optional; if the LLM fails, the report still contains all numerical scores and rankings.
+Do not use the old hard-coded 2025 prices or token estimates for a current cost
+claim. If usage cannot be observed, keep cost N/A. Before reporting costs,
+record actual prompt/completion token usage, cache-price conditions, currency,
+price source and date. No new price is asserted by this document.
 
-4. Temperature = 0.1: Near-deterministic output for reliable JSON, with slight variation
-   to prevent repetitive patterns.
+## Remaining work and report handoff
 
-## 4. Expected Results & Acceptance Criteria
-
-| Expectation | Rationale |
-|-------------|-----------|
-| GPT-4o-mini ≥ DeepSeek in Soft F1 by a small margin (≤ 5 pp) | Stronger instruction-following; more conservative labels |
-| DeepSeek > Gemini in JSON reliability | Gemini also lacks native structured-output; code-fence wrapping is common |
-| DeepSeek success rate ≥ 95% (with array-unwrap) | Array-wrapping covers the most common failure; residual failures are rare |
-| GPT-4o-mini success rate ≈ 100% | Native structured-output support |
-| All providers: p50 ~1–3s, p95 < 10s | Short prompt (~1200 tokens); network RTT dominates |
-
-**Acceptance criterion:** DeepSeek Soft F1 ≥ 0.85, and within 5 pp of GPT-4o-mini.
-
-### Cost comparison
-
-| Provider | Input USD/1M | Output USD/1M | Cost / 1k papers | 1 000 staff × 30 pubs |
-|----------|-------------|---------------|-------------------|----------------------|
-| DeepSeek | $0.14 | $0.28 | ~$0.27 | ~$8.10 |
-| GPT-4o-mini | $0.15 | $0.60 | ~$0.39 | ~$11.70 |
-| Gemini 2.0 Flash | $0.075 | $0.30 | ~$0.18 | ~$5.40 |
-
-## 5. Discussion
-
-The LLM here is a **normalisation step** — it transforms already-extracted phrases into
-canonical labels.  The downstream consumer is a cosine-similarity ranking algorithm, not a
-human reading raw output.  Small phrasing differences ("Network Security" vs "Computer Network
-Security") produce embeddings with cosine ≥ 0.85, yielding nearly identical staff rankings.
-
-The cost differential is modest at single-faculty scale but compounds at multi-institutional
-deployment.  GPT-4o-mini is recommended as the preferred provider for **mapping report
-summaries** (UC-14) where prose quality matters, with a future provider-routing architecture
-that directs bulk normalisation to DeepSeek and summary generation to GPT-4o-mini.
-
-## 6. Running the Evaluation
-
-### Setup (one-time)
-
-```powershell
-# 1. Create the evaluation env file from the template
-cd backend
-Copy-Item .env.eval.example .env.eval
-
-# 2. Edit .env.eval — fill in your API keys (leave any empty to skip that provider)
-#    This file is separate from your production .env — they never touch.
-```
-
-`.env.eval` contents after editing:
-```
-OPENAI_API_KEY=sk-...           # for gpt4o-mini
-DEEPSEEK_API_KEY=sk-...         # for deepseek
-DEEPSEEK_API_BASE=https://api.deepseek.com/v1
-DEEPSEEK_MODEL=deepseek-chat
-GEMINI_API_KEY=...              # for gemini
-GEMINI_MODEL=gemini-2.0-flash
-```
-
-### Run
-
-```powershell
-cd backend
-.\.venv\Scripts\Activate.ps1
-
-# Full comparison (all three providers with keys in .env.eval)
-python -m evaluation.scripts.eval_llm --gold evaluation/datasets/gold_tags.jsonl
-
-# DeepSeek only
-python -m evaluation.scripts.eval_llm --gold evaluation/datasets/gold_tags.jsonl --providers deepseek
-
-# Quick test on 5 papers
-python -m evaluation.scripts.eval_llm --gold evaluation/datasets/gold_tags.jsonl --sample 5
-```
-
-### Output
-
-Two files under `backend/evaluation/reports/`:
-- `llm_comparison_YYYYMMDD_HHMMSS.json` — full per-paper results
-- `llm_comparison_YYYYMMDD_HHMMSS.md` — human-readable summary with aggregate tables
-
-### Key file summary
-
-| File | Purpose | Contains |
-|------|---------|----------|
-| `.env` | Production runtime | `LLM_API_KEY`, `DATABASE_URL`, JWT secret, etc. |
-| `.env.eval` | Evaluation only | `DEEPSEEK_API_KEY`, `GEMINI_API_KEY`, eval `OPENAI_API_KEY` |
-| `.env.eval.example` | Template | Copy to `.env.eval` and fill in your keys |
-
-The two files are completely independent — your production `.env` never
-sees eval keys and eval never reads your production credentials.
-
-## 7. Conclusion
-
-The evaluation provides quantitative evidence that DeepSeek is suitable as the primary provider
-for tag normalisation, offering comparable semantic quality (within 5 pp Soft F1 of GPT-4o-mini)
-at approximately 46% of the cost.  Production code already defends against DeepSeek's formatting
-quirks, and the system degrades gracefully to raw SciBERT keywords if any LLM is unavailable.
-The evaluation framework is reproducible and extensible to new providers via environment variables.
+Independent labels, instruction piloting, held-out freeze, a real paired
+multi-provider run, uncertainty/error analysis and a justified final selection
+remain pending. This document does not close NLP-02. Update the report's NLP
+Implementation, Model Selection, Evaluation and Threats to Validity when its
+source is available. Staff review results belong to the separate acceptance
+study and cannot substitute for publication-level gold labels.

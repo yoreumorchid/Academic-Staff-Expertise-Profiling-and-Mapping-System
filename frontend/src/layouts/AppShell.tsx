@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, FormEvent } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useNavigate, useLocation } from "react-router-dom";
 import { api, extractApiError } from "../api/client";
 import { useAuthStore } from "../store/auth";
 import { canToggleView, sidebarForActiveView } from "../navigation/sidebar";
@@ -18,6 +18,18 @@ import type { StaffDirectoryEntry, StaffDirectoryPage } from "../types";
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, activeView, setActiveView, logout } = useAuthStore();
   const navigate = useNavigate();
+  const location = useLocation();
+  const lastPages = useRef({ staff: "/staff/profile", admin: "/admin" });
+  useEffect(() => {
+    const path = location.pathname + location.search;
+    if (location.pathname.startsWith("/admin")) lastPages.current.admin = path;
+    if (location.pathname.startsWith("/staff")) lastPages.current.staff = path;
+  }, [location.pathname, location.search]);
+  function switchView(view: "staff" | "admin") {
+    if (view === activeView) return;
+    setActiveView(view);
+    if (location.pathname !== "/account") navigate(lastPages.current[view]);
+  }
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<StaffDirectoryEntry[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -90,9 +102,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen bg-bg-marketing text-text-primary">
       <SyncStatusGuard />
-      <aside className="w-64 shrink-0 border-r border-border-secondary bg-bg-panel">
+      <aside className="w-80 shrink-0 border-r border-border-secondary bg-bg-panel">
         <div className="px-5 py-6">
-          <div className="text-heading-3 font-announce text-text-primary">
+          <div className="text-heading-3 font-bold text-brand-green">
             Expertise Insight
           </div>
         </div>
@@ -112,8 +124,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
       </aside>
 
-      <div className="flex flex-1 flex-col">
-        <header className="flex items-center gap-4 border-b border-border-secondary bg-bg-panel px-6 py-3">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex flex-wrap items-center gap-4 border-b border-border-secondary bg-bg-panel px-6 py-3">
           {showGlobalSearch ? (
             <div ref={dropdownRef} className="relative flex-1 max-w-xl">
               <form onSubmit={onSearch}>
@@ -175,17 +187,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                               {r.full_name}
                             </div>
                             <div className="text-caption text-text-tertiary">
-                              {r.department ?? "Department n/a"} · {r.email}
+                              {r.department ?? "Department n/a"}   {r.email}
                             </div>
                             {r.tag_labels.length > 0 && (
-                              <div className="mt-1 flex flex-wrap gap-1">
+                              <div className="mt-1 flex items-center gap-1 overflow-x-auto">
                                 {r.tag_labels.slice(0, 4).map((t) => (
-                                  <span key={t} className="pill">
+                                  <span key={t} className="pill !block min-w-0 max-w-[21%] truncate">
                                     {t}
                                   </span>
                                 ))}
                                 {r.tag_labels.length > 4 && (
-                                  <span className="text-caption text-text-quaternary">
+                                  <span className="shrink-0 whitespace-nowrap text-caption text-text-quaternary">
                                     +{r.tag_labels.length - 4}
                                   </span>
                                 )}
@@ -202,51 +214,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ) : (
             <div className="flex-1" />
           )}
-          <div className="ml-auto flex items-center gap-3">
-            {showToggle && (
-              <div className="flex items-center rounded-full border border-border-primary bg-white p-0.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveView("staff");
-                    navigate("/staff/profile");
-                  }}
-                  className={[
-                    "rounded-full px-3 py-1 text-label font-signature transition-colors",
-                    activeView === "staff"
-                      ? "bg-brand-green text-white"
-                      : "text-text-tertiary hover:text-text-primary",
-                  ].join(" ")}
-                >
-                  Staff View
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveView("admin");
-                    navigate("/admin");
-                  }}
-                  className={[
-                    "rounded-full px-3 py-1 text-label font-signature transition-colors",
-                    activeView === "admin"
-                      ? "bg-brand-green text-white"
-                      : "text-text-tertiary hover:text-text-primary",
-                  ].join(" ")}
-                >
-                  Admin View
-                </button>
-              </div>
-            )}
+          {showToggle && <div role="group" aria-label="Active View" className="ml-auto flex shrink-0 rounded-comfy border border-border-primary bg-bg-surface p-1">
+            {(["staff", "admin"] as const).map(view => <button key={view} type="button" aria-pressed={activeView === view} onClick={() => switchView(view)} className={`rounded px-2.5 py-1.5 text-caption font-semibold ${activeView === view ? "bg-brand-green text-white" : "text-text-secondary hover:bg-white"}`}>{view === "staff" ? "My Academic Profile" : "Faculty Administration"}</button>)}
+          </div>}
+          <div className="flex max-w-full items-center gap-4 overflow-x-auto">
             <button
               type="button"
               onClick={() => navigate("/staff/profile")}
-              className="flex items-baseline gap-1 text-caption text-text-tertiary transition-colors hover:text-text-primary"
-              title="View profile"
+              className="flex items-center gap-3 whitespace-nowrap text-left text-body text-text-primary transition-colors hover:text-text-primary"
             >
-              <span className="text-text-primary">{user.full_name}</span>{" "}
-              <span className="hidden text-text-tertiary md:inline">
-                {user.email}
-              </span>
+              <span className="whitespace-nowrap font-semibold text-text-primary">{user.full_name}</span>
             </button>
             <button
               type="button"

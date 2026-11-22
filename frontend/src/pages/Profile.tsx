@@ -14,6 +14,7 @@ import { Link } from "react-router-dom";
 import { api, extractApiError } from "../api/client";
 import { submitSync } from "../api/sync";
 import { useAuthStore } from "../store/auth";
+import { ROLE_LABELS, PORTFOLIO_LABELS } from "../navigation/identity";
 import type {
   Publication,
   StaffProfileDetail,
@@ -21,31 +22,12 @@ import type {
   UserExpertiseTag,
 } from "../types";
 
-const ROLE_LABELS: Record<string, string> = {
-  academic_staff: "Academic Staff",
-  faculty_administrator: "Faculty Administrator",
-};
-
-const PORTFOLIO_LABELS: Record<string, string> = {
-  faculty_manager: "Faculty Manager",
-  head_of_department: "Head of Department",
-  deputy_dean_research: "Deputy Dean (Research)",
-  deputy_dean_ugpg: "Deputy Dean (UG/PG)",
-};
-
 const SYNC_TRIGGER_LABELS: Record<SyncJob["trigger"], string> = {
   first_login: "First sign-in",
   manual: "Requested by user",
   quarterly: "Scheduled update",
 };
 
-const SYNC_STATUS_LABELS: Record<SyncJob["status"], string> = {
-  queued: "Waiting to start",
-  running: "In progress",
-  succeeded: "Completed",
-  no_new_data: "Already up to date",
-  failed: "Could not complete",
-};
 
 export function ProfileOverviewPage() {
   const { user, activeSyncJobId } = useAuthStore();
@@ -76,7 +58,7 @@ export function ProfileOverviewPage() {
       ];
       if (isAcademic) {
         requests.push(
-          api.get<SyncJob[]>(`/sync/jobs`).then((r) => setJobs(r.data)),
+          api.get<SyncJob[]>(`/sync/jobs`, { params: { user_id: user.id } }).then((r) => setJobs(r.data)),
         );
       }
       await Promise.all(requests);
@@ -130,28 +112,27 @@ export function ProfileOverviewPage() {
     () => profile?.expertise.filter((e) => e.validated).length ?? 0,
     [profile],
   );
+  const lastSuccessfulJob = [...jobs]
+    .filter((job) => (job.status === "succeeded" || job.status === "no_new_data") && job.finished_at)
+    .sort((a, b) => Date.parse(b.finished_at!) - Date.parse(a.finished_at!))[0];
 
   if (!user) return null;
 
   return (
     <div className="space-y-6">
-      <header className="flex items-start justify-between gap-4">
+      <header className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-heading-1 font-announce text-text-primary">
             My Profile
           </h1>
         </div>
         {isAcademic && (
+          <div className="space-y-2 text-right">
           <button
             type="button"
             className="btn-primary"
             onClick={triggerSync}
             disabled={busy || Boolean(activeSyncJobId) || !user.orcid_id}
-            title={
-              user.orcid_id
-                ? "Check ORCID and OpenAlex for the latest publications."
-                : "Link an ORCID ID to enable profile updates."
-            }
           >
             {activeSyncJobId
               ? "Update in progress…"
@@ -159,8 +140,12 @@ export function ProfileOverviewPage() {
                 ? "Starting update…"
                 : "Update My Profile"}
           </button>
+          {!user.orcid_id && <p className="text-caption text-text-tertiary">ORCID required</p>}
+          </div>
         )}
       </header>
+
+
 
       {error && <Banner kind="error">{error}</Banner>}
       {info && <Banner kind="info">{info}</Banner>}
@@ -169,9 +154,18 @@ export function ProfileOverviewPage() {
       {/* Personal information — shown to everyone.                       */}
       {/* -------------------------------------------------------------- */}
       <section className="card space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-heading-3 font-announce text-text-primary">
-          Personal information
-        </h2>
+          Personal Information
+        </h2>      {isAcademic && <div className="space-y-1 text-right">
+          {lastSuccessfulJob?.finished_at && (
+            <p className="text-caption text-text-tertiary">
+              Last successful check: <time dateTime={lastSuccessfulJob.finished_at}>{new Date(lastSuccessfulJob.finished_at).toLocaleString()}</time>
+              {lastSuccessfulJob.status === "no_new_data" && <span className="mt-1 block">No new publications</span>}
+            </p>
+          )}
+          {jobs[0]?.status === "failed" && <p className="text-caption text-text-secondary">Latest attempt failed</p>}
+      </div>}        </div>
         <dl className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <InfoField label="Full name" value={user.full_name} />
           <InfoField label="Email" value={user.email} />
@@ -180,7 +174,7 @@ export function ProfileOverviewPage() {
             value={user.phone_number ?? "Not provided"}
           />
           <InfoField label="Department" value={user.department ?? "—"} />
-          <InfoField label="Role" value={ROLE_LABELS[user.role] ?? user.role} />
+          <InfoField label="Role" value={user.is_dual_role ? "Academic Staff / Faculty Administrator" : ROLE_LABELS[user.role]} />
           <InfoField
             label="Portfolio"
             value={
@@ -222,7 +216,7 @@ export function ProfileOverviewPage() {
                 to="/staff/tags"
                 className="text-small font-signature text-brand-green hover:text-brand-green-hover"
               >
-                Refine tags →
+                Refine tags &gt;
               </Link>
             </div>
             {profile && profile.expertise.length > 0 ? (
@@ -252,7 +246,7 @@ export function ProfileOverviewPage() {
                 to="/staff/publications"
                 className="text-small font-signature text-brand-green hover:text-brand-green-hover"
               >
-                Manage abstracts →
+                Manage abstracts &gt;
               </Link>
             </div>
             {profile && profile.publications.length > 0 ? (
@@ -274,13 +268,13 @@ export function ProfileOverviewPage() {
               <EmptyState text="No profile updates have been recorded yet." />
             ) : (
               <table className="min-w-full divide-y divide-border-secondary text-small">
-                <thead className="text-caption uppercase tracking-wide text-text-quaternary">
+                <thead className="text-caption capitalize tracking-wide text-text-quaternary">
                   <tr>
-                    <th className="px-2 py-2 text-left font-signature">Started by</th>
+                    <th className="px-2 py-2 text-left font-signature">Started By</th>
                     <th className="px-2 py-2 text-left font-signature">Status</th>
-                    <th className="px-2 py-2 text-right font-signature">Pubs</th>
+                    <th className="px-2 py-2 text-right font-signature">Publications</th>
                     <th className="px-2 py-2 text-right font-signature">Tags</th>
-                    <th className="px-2 py-2 text-left font-signature">Finished</th>
+                    <th className="pl-8 pr-4 py-3 text-left font-signature">Finished Time</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-secondary">
@@ -290,7 +284,7 @@ export function ProfileOverviewPage() {
                         {SYNC_TRIGGER_LABELS[j.trigger]}
                       </td>
                       <td className="px-2 py-2">
-                        <span className="pill">{SYNC_STATUS_LABELS[j.status]}</span>
+                        <span className={`inline-flex rounded-full px-3 py-1 text-caption font-semibold ${j.status === "failed" ? "bg-red-100 text-red-800" : j.status === "succeeded" ? "bg-green-100 text-green-800" : j.status === "no_new_data" ? "bg-slate-100 text-slate-700" : j.status === "running" ? "bg-blue-100 text-blue-800" : "bg-amber-100 text-amber-800"}`}>{{ queued: "Queued", running: "Updating", succeeded: "New Data Added", no_new_data: "No New Data", failed: "Failed" }[j.status]}</span>
                       </td>
                       <td className="px-2 py-2 text-right text-text-secondary">
                         {j.publications_added}
@@ -298,7 +292,7 @@ export function ProfileOverviewPage() {
                       <td className="px-2 py-2 text-right text-text-secondary">
                         {j.tags_added}
                       </td>
-                      <td className="px-2 py-2 text-text-tertiary">
+                      <td className="pl-8 pr-4 py-3 whitespace-nowrap text-text-tertiary">
                         {j.finished_at
                           ? new Date(j.finished_at).toLocaleString()
                           : "—"}
@@ -323,7 +317,7 @@ export function ProfileOverviewPage() {
 function InfoField({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-caption uppercase tracking-wide text-text-quaternary">
+      <dt className="text-caption capitalize tracking-wide text-text-quaternary">
         {label}
       </dt>
       <dd className="mt-1 text-body text-text-primary">{value}</dd>
@@ -338,7 +332,7 @@ function InfoField({ label, value }: { label: string; value: string }) {
 export function Stat({ label, value }: { label: string; value: number | string }) {
   return (
     <div className="card">
-      <div className="text-caption uppercase tracking-wide text-text-quaternary">
+      <div className="text-caption capitalize tracking-wide text-text-quaternary">
         {label}
       </div>
       <div className="mt-2 text-heading-1 font-announce text-text-primary">

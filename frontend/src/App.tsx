@@ -63,7 +63,7 @@ function DocumentTitle() {
       ? "Benchmark Report"
       : PAGE_TITLES[pathname];
     document.title = pageTitle
-      ? `${pageTitle} | Expertise Insight`
+      ? `${pageTitle}  Expertise Insight`
       : "Expertise Insight";
   }, [pathname]);
 

@@ -1,75 +1,13 @@
-"""Study 3 — Multi-LLM provider comparison for tag normalisation quality.
+"""Compare configured LLM providers on identical precomputed extraction inputs.
 
-Motivation
-----------
-The system's default LLM is DeepSeek (via OpenAI-compatible base_url) because
-it is significantly cheaper than GPT-4o-mini.  However, panel reviewers have
-rightly asked: *"What if DeepSeek returns wrong results?"*  This script provides
-the quantitative answer.
+Metric v2 matches publication evaluation: one-to-one semantic assignment,
+document-macro and pooled-micro scores, with failures counted as empty output.
+Latency covers normalization attempts only, including failures, not extraction,
+embedding evaluation or the application sync flow. Cost is unavailable without
+measured token usage and dated pricing. See GOLD_PROTOCOL.md before final runs.
 
-It runs the **identical** SciBERT → LLM normalisation pipeline (the same
-production code paths in ``app.services.llm_normalize.normalize_keywords``)
-against the **same gold set** (``datasets/gold_tags.jsonl``) using different
-LLM back-ends, and compares:
-
-====================================  ========================================
-Metric                                Answered Question
-====================================  ========================================
-Hard Precision / Recall / F1          Which model produces the most *exact*
-                                      canonical labels (after canonicalisation)?
-Soft Precision / Recall / F1          Which model produces labels that are
-                                      *semantically equivalent* (cosine ≥ 0.70)
-                                      even when the surface form differs?
-Normalisation success rate            How often does each model return parseable
-                                      JSON?  (Catches provider-specific format
-                                      quirks like DeepSeek array-wrapping.)
-Per-paper latency (p50 / p95)         How fast is each model end-to-end?
-Estimated cost per 1 000 papers       What is the financial trade-off?
-Error categorisation                  What *kind* of wrong output does each
-                                      model produce (hallucination, too-general,
-                                      too-specific, empty, JSON error)?
-====================================  ========================================
-
-Usage
------
-::
-
-    # Default comparison (DeepSeek + GPT-4o-mini + Gemini, or whatever
-    # providers are configured via env vars).
-    python -m evaluation.scripts.eval_llm \\
-        --gold evaluation/datasets/gold_tags.jsonl
-
-    # Test a specific provider only.
-    python -m evaluation.scripts.eval_llm \\
-        --gold evaluation/datasets/gold_tags.jsonl \\
-        --providers deepseek
-
-    # Test multiple specific providers (comma-separated).
-    python -m evaluation.scripts.eval_llm \\
-        --gold evaluation/datasets/gold_tags.jsonl \\
-        --providers deepseek,gpt4o-mini,gemini
-
-Provider Configuration
-----------------------
-Each provider needs its own environment block.  The script reads the
-production ``Settings`` object for the *default* provider, then overrides
-the LLM connection for each comparison target via a temporary env override.
-
-================================  ==========================================
-Provider key                      Environment required
-================================  ==========================================
-``deepseek``                      ``DEEPSEEK_API_KEY`` + ``DEEPSEEK_API_BASE``
-``gpt4o-mini``                    ``OPENAI_API_KEY`` (default base URL)
-``gemini``                        ``GEMINI_API_KEY`` + model via ``GEMINI_MODEL``
-                                  (uses Google's OpenAI-compatible endpoint:
-                                  ``https://generativelanguage.googleapis.com/``
-                                  ``v1beta/openai/``)
-``any-openai-compatible``         ``EVAL_LLM_API_KEY`` + ``EVAL_LLM_API_BASE``
-                                  + ``EVAL_LLM_MODEL`` (generic)
-================================  ==========================================
-
-If a provider's key is unset, that provider is silently skipped with a
-warning — you don't need all keys to run a partial comparison.
+Use --providers deepseek,gpt4o-mini,gemini,custom as configured in .env.eval.
+Missing credentials are reported as skipped, never as a successful comparison.
 """
 from __future__ import annotations
 
@@ -80,7 +18,9 @@ import os
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from statistics import mean, median
+from statistics import median
+from math import ceil
+import hashlib
 from typing import Dict, List, Optional, Sequence
 
 # Load .env.eval BEFORE importing app code so evaluation keys are in
@@ -91,12 +31,12 @@ if _EVAL_ENV.exists():
     from dotenv import load_dotenv
     load_dotenv(_EVAL_ENV)
 
+from evaluation.scripts.tag_metrics import maximum_matches, summarize_counts
 from app.services.embeddings import cosine_similarity, embed_text
 from app.services.llm_normalize import normalize_keywords
 from app.services.nlp_pipeline import extract_keywords
 from evaluation.scripts._common import (
     canonicalise,
-    f1,
     jsonl_lines,
     write_report,
 )
@@ -106,20 +46,6 @@ from evaluation.scripts._common import (
 # ---------------------------------------------------------------------------
 
 SOFT_COSINE_THRESHOLD = 0.70  # Same as Study 1
-
-# Approximate token pricing (USD per 1M tokens).  These are best-effort
-# estimates from public pricing pages as of mid-2025 and are used only for
-# the cost-comparison summary table, not for any algorithmic decision.
-_MODEL_PRICING: Dict[str, Dict[str, float]] = {
-    "deepseek":  {"input": 0.14,  "output": 0.28},   # DeepSeek-V3
-    "gpt4o-mini": {"input": 0.15, "output": 0.60},    # GPT-4o-mini
-    "gemini":     {"input": 0.075, "output": 0.30},   # Gemini 2.0 Flash
-    "custom":     {"input": 0.0,   "output": 0.0},    # filled from env
-}
-
-# Approximate token counts per prompt (input) + response (output) for the
-# tag-normalisation task, measured empirically.  Used for cost estimation.
-_EST_TOKENS_PER_PAPER = {"input": 1200, "output": 350}
 
 _EMBED_CACHE: Dict[str, list[float]] = {}
 
@@ -132,81 +58,48 @@ class ProviderResult:
     provider_key: str
     model_name: str
     latencies: List[float] = field(default_factory=list)
-    precisions_hard: List[float] = field(default_factory=list)
-    recalls_hard: List[float] = field(default_factory=list)
-    precisions_soft: List[float] = field(default_factory=list)
-    recalls_soft: List[float] = field(default_factory=list)
+    hard_counts: list[tuple[int, int, int]] = field(default_factory=list)
+    soft_counts: list[tuple[int, int, int]] = field(default_factory=list)
     success_count: int = 0
     failure_count: int = 0
-    error_types: Dict[str, int] = field(default_factory=lambda: {
-        "json_parse_error": 0,
-        "empty_response": 0,
-        "api_timeout": 0,
-        "api_other": 0,
-    })
+    error_types: Dict[str, int] = field(default_factory=dict)
     per_paper: List[dict] = field(default_factory=list)
 
-    def record_success(self, latency: float, predicted: Sequence[str], gold: Sequence[str]) -> None:
+    def record_success(self, latency: float, predicted: Sequence[str], gold: Sequence[str], soft_tp: int) -> None:
+        p_set = {v for t in predicted if (v := canonicalise(t))}
+        g_set = {v for t in gold if (v := canonicalise(t))}
         self.latencies.append(latency)
         self.success_count += 1
-        p_set = sorted({canonicalise(t) for t in predicted if t})
-        g_set = sorted({canonicalise(t) for t in gold if t})
-        if not p_set and not g_set:
-            return
-        tp_hard = len(set(p_set) & set(g_set))
-        self.precisions_hard.append(tp_hard / len(p_set) if p_set else 0.0)
-        self.recalls_hard.append(tp_hard / len(g_set) if g_set else 0.0)
+        self.hard_counts.append((len(p_set & g_set), len(p_set), len(g_set)))
+        self.soft_counts.append((soft_tp, len(p_set), len(g_set)))
 
-    def record_failure(self, error_type: str) -> None:
+    def record_failure(self, error_type: str, gold: Sequence[str], latency: float) -> None:
+        self.latencies.append(latency)
         self.failure_count += 1
-        if error_type in self.error_types:
-            self.error_types[error_type] += 1
-
-    def record_soft_metrics(self, p_set: Sequence[str], g_set: Sequence[str],
-                            p_vecs: List[List[float]], g_vecs: List[List[float]]) -> None:
-        soft_tp_p = sum(
-            1 for pv in p_vecs
-            if any(cosine_similarity(pv, gv) >= SOFT_COSINE_THRESHOLD for gv in g_vecs)
-        )
-        soft_tp_r = sum(
-            1 for gv in g_vecs
-            if any(cosine_similarity(gv, pv) >= SOFT_COSINE_THRESHOLD for pv in p_vecs)
-        )
-        self.precisions_soft.append(soft_tp_p / len(p_set) if p_set else 0.0)
-        self.recalls_soft.append(soft_tp_r / len(g_set) if g_set else 0.0)
+        self.error_types[error_type] = self.error_types.get(error_type, 0) + 1
+        count = len({v for t in gold if (v := canonicalise(t))})
+        self.hard_counts.append((0, 0, count))
+        self.soft_counts.append((0, 0, count))
 
     def summary(self) -> dict:
         n = self.success_count + self.failure_count
-        success_rate = self.success_count / n if n > 0 else 0.0
-        p50_lat = median(self.latencies) if self.latencies else 0.0
-        p95_lat = (sorted(self.latencies)[int(len(self.latencies) * 0.95)]
-                   if len(self.latencies) >= 20 else (max(self.latencies) if self.latencies else 0.0))
-        return {
-            "provider": self.provider_key,
-            "model": self.model_name,
-            "n_total": n,
-            "n_success": self.success_count,
-            "n_failure": self.failure_count,
-            "success_rate": round(success_rate, 4),
-            "precision_hard": round(mean(self.precisions_hard), 4) if self.precisions_hard else 0.0,
-            "recall_hard": round(mean(self.recalls_hard), 4) if self.recalls_hard else 0.0,
-            "f1_hard": round(f1(mean(self.precisions_hard) if self.precisions_hard else 0.0,
-                                mean(self.recalls_hard) if self.recalls_hard else 0.0), 4),
-            "precision_soft": round(mean(self.precisions_soft), 4) if self.precisions_soft else 0.0,
-            "recall_soft": round(mean(self.recalls_soft), 4) if self.recalls_soft else 0.0,
-            "f1_soft": round(f1(mean(self.precisions_soft) if self.precisions_soft else 0.0,
-                                mean(self.recalls_soft) if self.recalls_soft else 0.0), 4),
-            "latency_p50_s": round(p50_lat, 3),
-            "latency_p95_s": round(p95_lat, 3),
-            "estimated_cost_per_1k_papers": (
-                round(
-                    _MODEL_PRICING.get(self.provider_key, {}).get("input", 0) * _EST_TOKENS_PER_PAPER["input"] * 1000 / 1e6
-                    + _MODEL_PRICING.get(self.provider_key, {}).get("output", 0) * _EST_TOKENS_PER_PAPER["output"] * 1000 / 1e6,
-                    4,
-                )
-            ),
+        hard, soft = summarize_counts(self.hard_counts), summarize_counts(self.soft_counts)
+        result = {
+            "metric_version": 2, "provider": self.provider_key, "model": self.model_name,
+            "n_total": n, "n_success": self.success_count, "n_failure": self.failure_count,
+            "success_rate": self.success_count / n if n else None,
+            "hard": hard, "soft": soft,
+            "latency_scope": "normalization attempts, including failures; excludes extraction and evaluation",
+            "latency_p50_s": round(median(self.latencies), 3) if self.latencies else None,
+            "latency_p95_s": round(sorted(self.latencies)[ceil(len(self.latencies) * .95) - 1], 3) if len(self.latencies) >= 20 else None,
+            "latency_max_s": round(max(self.latencies), 3) if self.latencies else None,
+            "estimated_cost_per_1k_papers": None,
             "error_categories": dict(self.error_types),
         }
+        for kind, metrics in (("hard", hard), ("soft", soft)):
+            for metric in ("precision", "recall", "f1"):
+                result[f"{metric}_{kind}"] = round(metrics["macro"][metric], 4) if metrics["macro"] else None
+        return result
 
 
 # ---------------------------------------------------------------------------
@@ -277,7 +170,8 @@ async def _embed_cached(tag: str) -> list[float]:
 async def _eval_provider(
     provider: _ProviderConfig,
     abstracts: List[tuple],
-    k: int,
+    raw_by_id: dict[str, list[str]],
+    timeout_seconds: float = 180,
 ) -> ProviderResult:
     result = ProviderResult(provider.key, provider.model)
 
@@ -290,65 +184,55 @@ async def _eval_provider(
 
     os.environ["LLM_API_KEY"] = provider.api_key
     os.environ["LLM_MODEL"] = provider.model
-    if provider.api_base:
-        os.environ["LLM_API_BASE"] = provider.api_base
-    else:
-        os.environ.pop("LLM_API_BASE", None)
+    # Empty env override prevents a production .env gateway leaking into this provider.
+    os.environ["LLM_API_BASE"] = provider.api_base or ""
     get_chat_llm.cache_clear()
     get_settings.cache_clear()
 
     try:
         for i, (pub_id, abstract, gold) in enumerate(abstracts, start=1):
             print(f"  [{provider.key}] {i}/{len(abstracts)} {pub_id}...", end=" ", flush=True)
-            raw = await extract_keywords(abstract, top_k=k)
-            raw_terms = [phrase for phrase, _ in raw]
-
+            raw_terms = raw_by_id[pub_id]
             t0 = time.perf_counter()
+            error_type = None
             try:
-                normalized = await normalize_keywords(raw_terms, abstract=abstract)
-                latency = time.perf_counter() - t0
+                normalized = await asyncio.wait_for(
+                    normalize_keywords(raw_terms, abstract=abstract), timeout=timeout_seconds)
                 norm_terms = [t.canonical_label for t in normalized]
-
-                print(f"OK ({latency:.1f}s)", flush=True)
-                result.record_success(latency, norm_terms, gold)
-
-                p_set = sorted({canonicalise(t) for t in norm_terms if t})
-                g_set = sorted({canonicalise(t) for t in gold if t})
-                p_vecs = [await _embed_cached(t) for t in p_set]
-                g_vecs = [await _embed_cached(t) for t in g_set]
-                result.record_soft_metrics(p_set, g_set, p_vecs, g_vecs)
-
-                result.per_paper.append({
-                    "publication_id": pub_id,
-                    "gold": gold,
-                    "predicted": norm_terms,
-                    "latency_s": round(latency, 3),
-                    "success": True,
-                })
+                if not norm_terms:
+                    raise ValueError("empty response")
             except Exception as exc:
-                latency = time.perf_counter() - t0
-                exc_str = str(exc).lower()
-                if "json" in exc_str or "parse" in exc_str or "unparseable" in exc_str:
-                    error_type = "json_parse_error"
-                elif "timeout" in exc_str:
+                text = str(exc).lower()
+                if isinstance(exc, TimeoutError) or "timeout" in text:
                     error_type = "api_timeout"
-                elif "empty" in exc_str:
+                elif any(word in text for word in ("json", "parse", "unparseable")):
+                    error_type = "json_parse_error"
+                elif "empty" in text:
                     error_type = "empty_response"
                 else:
                     error_type = "api_other"
-
-                result.record_failure(error_type)
-                result.per_paper.append({
-                    "publication_id": pub_id,
-                    "gold": gold,
-                    "predicted": [],
-                    "latency_s": round(latency, 3),
-                    "success": False,
-                    "error": error_type,
-                    "error_detail": str(exc)[:200],
-                })
-                print(f"FAIL ({error_type})", flush=True)
-                print(f"  [{provider.key}] FAIL on {pub_id} ({error_type}): {str(exc)[:120]}")
+                norm_terms = []
+            latency = time.perf_counter() - t0
+            if error_type:
+                result.record_failure(error_type, gold, latency)
+            else:
+                # Evaluator failures abort the experiment; they are not provider failures.
+                p_set = sorted({v for t in norm_terms if (v := canonicalise(t))})
+                g_set = sorted({v for t in gold if (v := canonicalise(t))})
+                p_vecs = [await _embed_cached(t) for t in p_set]
+                g_vecs = [await _embed_cached(t) for t in g_set]
+                scores = [[1.0 if p == g else cosine_similarity(pv, gv)
+                           for g, gv in zip(g_set, g_vecs)] for p, pv in zip(p_set, p_vecs)]
+                result.record_success(latency, norm_terms, gold,
+                                      maximum_matches(scores, SOFT_COSINE_THRESHOLD))
+            result.per_paper.append({
+                "publication_id": pub_id, "gold": gold, "predicted": norm_terms,
+                "latency_s": round(latency, 3), "success": error_type is None,
+                "error": error_type, "raw_terms": raw_terms,
+                "hard_metrics": summarize_counts([result.hard_counts[-1]]),
+                "soft_metrics": summarize_counts([result.soft_counts[-1]]),
+            })
+            print(f"{error_type or 'OK'} ({latency:.1f}s)", flush=True)
     finally:
         if saved_api_key is not None:
             os.environ["LLM_API_KEY"] = saved_api_key
@@ -383,6 +267,8 @@ def _build_markdown(payload: dict) -> str:
     lines.append(f"* Providers compared: {', '.join(payload['providers_tested'])}")
     lines.append(f"")
 
+    lines.append("Metric v2: document-macro table; pooled-micro counts in JSON. Failures are empty predictions.")
+    lines.append("Latency includes failed normalization attempts; p95 is unavailable below 20 attempts. Cost is not measured.")
     lines.append(f"## Aggregate Metrics")
     lines.append(f"")
     headers = ["Metric"] + [r["provider"] for r in payload["results"]]
@@ -404,7 +290,9 @@ def _build_markdown(payload: dict) -> str:
         vals = []
         for r in payload["results"]:
             val = r.get(key, 0)
-            if isinstance(val, float):
+            if val is None:
+                vals.append("N/A".ljust(24))
+            elif isinstance(val, float):
                 vals.append(f"{fmt.format(val)}".ljust(24))
             else:
                 vals.append(str(val).ljust(24))
@@ -444,27 +332,10 @@ def _build_markdown(payload: dict) -> str:
                 lines.append(f"*Full per-paper data in companion JSON file.*")
         lines.append("")
 
-    lines.append(f"## Interpretation Guide")
-    lines.append(f"")
-    lines.append(f"1. **Hard F1** measures exact string match after canonicalisation")
-    lines.append(f"   (lowercase, punctuation stripped, singularisation). This is a")
-    lines.append(f"   strict metric — 'Deep Learning' and 'deep-learning' match, but")
-    lines.append(f"   'Deep Learning' and 'Neural Networks' do not.")
-    lines.append(f"")
-    lines.append(f"2. **Soft F1** measures semantic equivalence via SciBERT cosine")
-    lines.append(f"   similarity ≥ {SOFT_COSINE_THRESHOLD}. This catches cases where")
-    lines.append(f"   the LLM produces a synonymous but differently-worded tag.")
-    lines.append(f"   Soft F1 is the metric that matters for *user-facing quality*.")
-    lines.append(f"")
-    lines.append(f"3. **Success Rate** below 100% indicates the LLM returned")
-    lines.append(f"   unparseable output at least once. This is the most common")
-    lines.append(f"   failure mode with non-OpenAI providers (especially DeepSeek,")
-    lines.append(f"   which wraps responses in JSON arrays). Our production code")
-    lines.append(f"   already handles this with the array-unwrap fallback.")
-    lines.append(f"")
-    lines.append(f"4. **Cost** is estimated from public pricing and token-count")
-    lines.append(f"   approximations. Actual costs vary with prompt length.")
-    lines.append(f"")
+    lines.append("## Interpretation")
+    lines.append("Exact matching uses the recorded canonicalization rule. Semantic matching is one-to-one and uses the configured sentence-transformer, not SciBERT.")
+    lines.append("The inherited 0.70 threshold is development-only. Formal conclusions require independently annotated held-out data and a frozen threshold.")
+    lines.append("Failures describe normalization reliability, not human expertise accuracy. No provider winner or cost advantage is assumed.")
 
     return "\n".join(lines)
 
@@ -488,7 +359,10 @@ async def main_async(args: argparse.Namespace) -> None:
         if not args.quiet:
             print(f"Sampling first {args.sample} papers for comparison.")
 
-    providers = _resolve_providers(args.providers.split(",") if args.providers else ["deepseek", "gpt4o-mini", "gemini"])
+    requested = list(dict.fromkeys(
+        {"gpt4o_mini": "gpt4o-mini", "gpt4o": "gpt4o-mini"}.get(key.strip().lower(), key.strip().lower())
+        for key in (args.providers or "deepseek,gpt4o-mini,gemini").split(",")))
+    providers = _resolve_providers(requested)
     if not providers:
         raise SystemExit(
             "No providers could be resolved. Set at least one of:\n"
@@ -498,29 +372,49 @@ async def main_async(args: argparse.Namespace) -> None:
             "  EVAL_LLM_API_KEY + EVAL_LLM_API_BASE + EVAL_LLM_MODEL"
         )
 
+    ids = [row[0] for row in abstracts]
+    if len(set(ids)) != len(ids):
+        raise SystemExit("Duplicate publication IDs; deduplicate the dataset before comparison.")
+    raw_by_id = {}
+    for pub_id, abstract, _ in abstracts:
+        raw_by_id[pub_id] = [phrase for phrase, _ in await extract_keywords(abstract, top_k=args.k)]
+
     results: List[ProviderResult] = []
     for provider in providers:
         if not args.quiet:
             print(f"\n{'='*60}")
             print(f"Evaluating {provider.key} ({provider.model})...")
             print(f"{'='*60}")
-        result = await _eval_provider(provider, abstracts, args.k)
+        result = await _eval_provider(provider, abstracts, raw_by_id, args.timeout_seconds)
         results.append(result)
         s = result.summary()
         if not args.quiet:
             print(f"  Success: {s['n_success']}/{s['n_total']} ({s['success_rate']:.1%})")
             print(f"  Hard F1: {s['f1_hard']:.4f}  |  Soft F1: {s['f1_soft']:.4f}")
-            print(f"  p50 latency: {s['latency_p50_s']:.2f}s  |  p95: {s['latency_p95_s']:.2f}s")
-            print(f"  Est. cost/1k: ${s['estimated_cost_per_1k_papers']:.4f}")
+            print(f"  p50 latency: {s['latency_p50_s']}s  |  p95: {s['latency_p95_s']}")
 
+
+    from app.core.config import get_settings
+    from app.services.llm_normalize import _PROMPT_TEMPLATE
+    settings = get_settings()
     payload = {
         "generated_at": __import__("datetime").datetime.utcnow().isoformat() + "Z",
         "gold_path": str(args.gold),
+        "metric_version": 2,
+        "gold_sha256": hashlib.sha256(args.gold.read_bytes()).hexdigest(),
+        "raw_inputs_sha256": hashlib.sha256(json.dumps(raw_by_id, sort_keys=True).encode()).hexdigest(),
+        "timeout_seconds": args.timeout_seconds,
+        "temperature": settings.llm_temperature,
+        "embedding_model": settings.embedding_model,
+        "scibert_model": settings.scibert_model,
+        "prompt_template": _PROMPT_TEMPLATE,
+        "prompt_limits": {"abstract_characters": 4000, "phrases": 80},
+        "script_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "n_papers": len(abstracts),
         "k": args.k,
         "soft_threshold": SOFT_COSINE_THRESHOLD,
         "providers_tested": [r.provider_key for r in results],
-        "providers_skipped": [],
+        "providers_skipped": [key for key in requested if key not in {p.key for p in providers}],
         "results": [r.summary() for r in results],
         "per_paper": {r.provider_key: r.per_paper for r in results},
     }
@@ -562,7 +456,10 @@ def main() -> None:
         "--quiet", action="store_true",
         help="Suppress per-paper console output."
     )
+    parser.add_argument("--timeout-seconds", type=float, default=180, help="Whole normalization attempt deadline, including client retries.")
     args = parser.parse_args()
+    if args.timeout_seconds <= 0 or args.k <= 0 or args.sample < 0:
+        parser.error("timeout and k must be positive; sample must be nonnegative")
     asyncio.run(main_async(args))
 
 
