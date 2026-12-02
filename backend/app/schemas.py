@@ -292,7 +292,11 @@ class AcademicBackgroundBase(BaseModel):
 
     @model_validator(mode="after")
     def _chronology(self) -> "AcademicBackgroundBase":
-        if self.end_date is not None and self.end_date < self.start_date:
+        if (
+            self.start_date is not None
+            and self.end_date is not None
+            and self.end_date < self.start_date
+        ):
             raise ValueError("end_date must be on or after start_date.")
         return self
 

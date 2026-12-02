@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, extractApiError } from "../api/client";
 import { useAuthStore } from "../store/auth";
+import { formatBackgroundPeriod } from "../utils/background";
 import type {
   AcademicBackground,
   ExportSnapshotRequest,
@@ -251,8 +252,7 @@ export function ExportSnapshotPage() {
                   <div>
                     <div className="text-body text-text-primary">{b.title}</div>
                     <div className="text-caption text-text-tertiary">
-                      {b.category}   {b.organization ?? "—"}   {b.start_date}
-                      {b.end_date ? ` > ${b.end_date}` : " > present"}
+                      {[b.category, b.organization, formatBackgroundPeriod(b)].filter(Boolean).join(" · ")}
                     </div>
                   </div>
                 </li>

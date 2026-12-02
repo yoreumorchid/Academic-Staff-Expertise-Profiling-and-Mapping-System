@@ -20,6 +20,7 @@ from sqlalchemy.orm import selectinload
 from app.core.exceptions import NotFoundError, ValidationFailure
 from app.db.models import (
     AcademicBackground,
+    AcademicBackgroundCategory,
     Publication,
     User,
     UserExpertiseTag,
@@ -143,6 +144,26 @@ class ExportService:
         )[:3]
 
     # ------------------------------------------------------------------ PDF
+    @staticmethod
+    def _background_period(record: AcademicBackground) -> str:
+        months = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+        is_award = record.category == AcademicBackgroundCategory.AWARD
+
+        def display(value: date | None) -> str:
+            if value is None:
+                return ""
+            month_year = f"{months[value.month - 1]} {value.year}"
+            return f"{value.day} {month_year}" if is_award else month_year
+
+        start, end = display(record.start_date), display(record.end_date)
+        if start and end:
+            return f"{start} – {end}"
+        if is_award:
+            return start or end
+        if start:
+            return f"{start} – Present"
+        return f"Until {end}" if end else ""
+
     @staticmethod
     def _render_pdf(
         user: User,
@@ -395,8 +416,7 @@ class ExportService:
         if background:
             background_rows = []
             for record in background:
-                start = record.start_date.isoformat() if record.start_date else "Date not recorded"
-                end = record.end_date.isoformat() if record.end_date else "Present"
+                period = ExportService._background_period(record)
                 organization = escape(record.organization or "Organization not recorded")
                 description = ""
                 if record.description:
@@ -405,7 +425,7 @@ class ExportService:
                         shortened += "..."
                     description = f"<br/><font color='#5F6B7A'>{escape(shortened)}</font>"
                 background_rows.append([
-                    Paragraph(f"<b>{start}</b><br/>{end}", secondary),
+                    Paragraph(escape(period), secondary),
                     Paragraph(
                         f"<b>{escape(record.title)}</b><br/>{organization}{description}",
                         body,
@@ -652,9 +672,9 @@ class ExportService:
                     set_cell_border(cell)
                     set_cell_margins(cell)
                     cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
-                start = record.start_date.isoformat() if record.start_date else "Not recorded"
-                end = record.end_date.isoformat() if record.end_date else "Present"
-                period_run = cells[0].paragraphs[0].add_run(f"{start}\n{end}")
+                period_run = cells[0].paragraphs[0].add_run(
+                    ExportService._background_period(record)
+                )
                 format_run(period_run, size=8.2, color=muted)
                 title_run = cells[1].paragraphs[0].add_run(record.title)
                 format_run(title_run, size=9, bold=True)

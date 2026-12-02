@@ -10,6 +10,7 @@ import type {
   AcademicBackgroundInput,
 } from "../types";
 import { Banner, EmptyState } from "./Profile";
+import { formatBackgroundPeriod } from "../utils/background";
 
 const CATEGORY_OPTIONS: { value: AcademicBackgroundCategory; label: string }[] =
   [
@@ -289,8 +290,7 @@ export function AcademicBackgroundPage() {
                 <div>
                   <div className="text-body text-text-primary">{r.title}</div>
                   <div className="mt-1 text-caption text-text-tertiary">
-                    {r.category}   {r.organization ?? "—"}   {r.start_date}
-                    {r.end_date ? ` > ${r.end_date}` : " > present"}
+                    {[r.category, r.organization, formatBackgroundPeriod(r)].filter(Boolean).join(" · ")}
                   </div>
                   {r.description && (
                     <p className="mt-2 text-small text-text-secondary">

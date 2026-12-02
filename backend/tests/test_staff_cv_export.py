@@ -13,7 +13,7 @@ from pypdf import PdfReader
 
 from app.api import routes_export
 from app.core.exceptions import ForbiddenError, NotFoundError
-from app.db.models import UserRole
+from app.db.models import AcademicBackgroundCategory, UserRole
 from app.schemas import ExportSnapshotRequest
 from app.services.export import ExportService
 
@@ -118,6 +118,7 @@ def test_redesigned_cv_templates_render_structured_one_page_content() -> None:
     ]
     background = [
         SimpleNamespace(
+            category=AcademicBackgroundCategory.APPOINTMENT,
             start_date=date(2018 - index * 3, 1, 1),
             end_date=None if index == 0 else date(2020 - index, 12, 31),
             title=(
@@ -160,3 +161,43 @@ def test_redesigned_cv_templates_render_structured_one_page_content() -> None:
         "EMAIL  amina.rahman@example.edu",
         "PHONE  +60 3-7967 0000",
     ]
+
+
+@pytest.mark.parametrize("category,start,end,expected", [
+    ("education", date(2020, 9, 1), date(2024, 6, 30), "Sep 2020 – Jun 2024"),
+    ("appointment", date(2020, 9, 1), None, "Sep 2020 – Present"),
+    ("service", None, date(2024, 6, 30), "Until Jun 2024"),
+    ("education", None, None, ""),
+    ("award", date(2023, 6, 15), None, "15 Jun 2023"),
+    ("award", None, date(2023, 6, 15), "15 Jun 2023"),
+    ("award", None, None, ""),
+])
+def test_cv_background_period_handles_missing_dates(category, start, end, expected):
+    record = SimpleNamespace(category=category, start_date=start, end_date=end)
+    assert ExportService._background_period(record) == expected
+
+
+def test_cv_renders_optional_dates_without_unknown_or_false_present_labels():
+    user = SimpleNamespace(full_name="Synthetic CV", department="Computing",
+                           email="synthetic@example.invalid", phone_number=None)
+    cases = [
+        ("appointment", date(2020, 9, 1), None, "Sep 2020 – Present"),
+        ("education", None, date(2024, 6, 30), "Until Jun 2024"),
+        ("service", None, None, ""),
+        ("award", date(2023, 6, 15), None, "15 Jun 2023"),
+    ]
+    records = [SimpleNamespace(category=category, start_date=start, end_date=end,
+                               title=f"Record {index}", organization="Example University",
+                               description=None)
+               for index, (category, start, end, _) in enumerate(cases)]
+    pdf = PdfReader(BytesIO(ExportService._render_pdf(user, [], [], records)))
+    document = Document(BytesIO(ExportService._render_docx(user, [], [], records)))
+    assert len(pdf.pages) == 1
+    pdf_text = pdf.pages[0].extract_text()
+    period_cells = [row.cells[0].text for row in document.tables[-1].rows[1:]]
+    assert period_cells == [expected for _, _, _, expected in cases]
+    for _, _, _, expected in cases:
+        if expected:
+            assert expected in pdf_text
+    assert pdf_text.count("Present") == 1
+    assert "not recorded" not in pdf_text.lower()
