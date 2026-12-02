@@ -47,6 +47,27 @@ export interface ExpertiseTag {
   id: string;
   canonical_label: string;
   domain: string | null;
+  parent_label: string | null;
+}
+
+export interface TagPublication {
+  id: string;
+  doi: string;
+  title: string | null;
+  publication_year: number | null;
+  source_phrases: string[];
+  excerpts: string[];
+  confidence: number;
+  is_current: boolean;
+}
+
+export interface PublicationTag {
+  tag: ExpertiseTag;
+  source_phrases: string[];
+  excerpts: string[];
+  confidence: number;
+  is_current: boolean;
+  in_profile: boolean;
 }
 
 export interface UserExpertiseTag {
@@ -55,6 +76,7 @@ export interface UserExpertiseTag {
   confidence: number;
   source: string;
   validated: boolean;
+  publications: TagPublication[];
 }
 
 export interface RefineTagsRequest {
@@ -103,7 +125,9 @@ export interface Publication {
   venue: string | null;
   publication_year: number | null;
   abstract_missing: boolean;
+  nlp_processed: boolean;
   abstract_text: string | null;
+  tags: PublicationTag[];
 }
 
 // ---------------------------------------------------------------------------
@@ -133,11 +157,14 @@ export type SyncProgressStage =
 
 export interface SyncJob {
   id: string;
+  nlp_only: boolean;
   trigger: SyncTrigger;
   status: SyncJobStatus;
   progress_stage: SyncProgressStage;
   publications_added: number;
   tags_added: number;
+  abstracts_processed: number;
+  abstracts_pending: number;
   started_at: string | null;
   finished_at: string | null;
   error_message: string | null;
@@ -153,6 +180,8 @@ export interface SyncStatus {
   finished_at: string | null;
   publications_added: number;
   tags_added: number;
+  abstracts_processed: number;
+  abstracts_pending: number;
   error_message: string | null;
 }
 

@@ -16,9 +16,9 @@ export interface SyncSubmission {
  * already-running job returned by the API instead of leaving the user with a
  * conflict message and no way to follow its outcome.
  */
-export async function submitSync(targetUserId?: string): Promise<SyncSubmission> {
+export async function submitSync(targetUserId?: string, nlpOnly = false): Promise<SyncSubmission> {
   try {
-    const endpoint = targetUserId ? `/sync/users/${targetUserId}` : "/sync/me";
+    const endpoint = nlpOnly ? "/sync/me/nlp" : targetUserId ? `/sync/users/${targetUserId}` : "/sync/me";
     const { data } = await api.post<SyncJob>(endpoint);
     useAuthStore.getState().setActiveSyncJobId(data.id);
     return { jobId: data.id, alreadyActive: false };

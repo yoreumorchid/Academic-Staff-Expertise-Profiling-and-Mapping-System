@@ -39,7 +39,7 @@ def test_normalization_failure_is_not_extraction_fallback(monkeypatch):
         return [1.0, 0.0]
 
     monkeypatch.setattr(eval_nlp, "extract_keywords", extract)
-    monkeypatch.setattr(eval_nlp, "normalize_keywords", normalize)
+    monkeypatch.setattr(eval_nlp, "normalize_publication_batch", normalize)
     monkeypatch.setattr(eval_nlp, "_embed_cached", embed)
     raw, fused, papers = asyncio.run(eval_nlp._run_pipelines(
         [("synthetic", "Synthetic abstract", ["machine learning"])], 15, None))
@@ -61,3 +61,34 @@ def test_duplicates_and_blank_labels_do_not_add_predictions(monkeypatch):
     asyncio.run(score.add(["Machine learning", "machine learning", "!!!"], ["machine learning"]))
     assert score.summary()["hard"]["micro"] == {
         "tp": 1, "fp": 0, "fn": 0, "precision": 1, "recall": 1, "f1": 1}
+
+
+@pytest.mark.parametrize("mode", ["publication", "legacy"])
+def test_evaluation_selects_prompt_version_and_records_real_evidence(monkeypatch, mode):
+    from types import SimpleNamespace
+    from evaluation.scripts import eval_nlp
+    from app.services.llm_normalize import EvidenceTag, NormalizedTag, PublicationNLPResult
+
+    async def extract(*_, **__):
+        return [("machine learning", 0.9)]
+
+    async def normalize_papers(papers):
+        assert papers[0].abstract == "Original abstract."
+        return [PublicationNLPResult(publication_id=papers[0].publication_id, tags=[EvidenceTag(
+            canonical_label="Machine Learning", source_phrases=["machine learning"],
+            evidence_excerpt="Original abstract.", confidence=0.8)])]
+
+    async def legacy(*_, **__):
+        return [NormalizedTag(canonical_label="Machine Learning")]
+
+    async def embed(_):
+        return [1.0, 0.0]
+
+    monkeypatch.setattr(eval_nlp, "extract_keywords", extract)
+    monkeypatch.setattr(eval_nlp, "normalize_publication_batch", normalize_papers)
+    monkeypatch.setattr(eval_nlp, "normalize_keywords", legacy)
+    monkeypatch.setattr(eval_nlp, "_embed_cached", embed)
+    _, normalized, papers = asyncio.run(eval_nlp._run_pipelines(
+        [("synthetic", "Original abstract.", ["Machine Learning"])], 15, None, mode))
+    assert normalized.summary()["f1_hard"] == 1
+    assert bool(papers[0]["source_evidence"]) == (mode == "publication")

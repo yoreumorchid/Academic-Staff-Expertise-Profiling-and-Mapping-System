@@ -24,6 +24,18 @@ reports are unchanged; their scores must not be compared directly with v2.
 provider comparison. Existing annotation files are development evidence, not
 independently validated human ground truth.
 
+## Publication evidence pipeline (2026-12-02)
+
+Production now uses `publication-evidence-v1`, preserving each paper's identity,
+candidates and literal supporting excerpts. `eval_nlp` defaults to this prompt;
+use `--normalization-mode legacy` to compare the earlier single-paper prompt.
+Hold the gold set, provider/model, temperature, top-K and metric version fixed.
+Reports record the mode/model/version and current-mode source evidence. Per-paper
+precision/recall/F1 and source-association correctness are distinct measurements.
+Neither source traceability nor passing functional tests proves improved accuracy.
+The historical pooled collector and legacy `eval_llm` provider comparisons remain
+available but are not measurements of the new production normalization prompt.
+
 ## Current evidence documents
 
 - [Related systems and methods](RELATED_WORK.md): LIT-01.

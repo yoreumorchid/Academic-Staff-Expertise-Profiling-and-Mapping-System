@@ -39,9 +39,11 @@ async def enqueue_user_sync(
     user_id: UUID,
     *,
     trigger: SyncTrigger,
+    nlp_only: bool = False,
 ) -> SyncJob:
     """Persist a queued job, then publish its identifier to Redis."""
-    job = await HarvestService(session).create_job(user_id, trigger=trigger)
+    options = {"nlp_only": True} if nlp_only else {}
+    job = await HarvestService(session).create_job(user_id, trigger=trigger, **options)
     try:
         await asyncio.to_thread(
             celery_app.send_task,
@@ -50,10 +52,12 @@ async def enqueue_user_sync(
         )
     except Exception as exc:  # Broker unavailable: retain an auditable failed row.
         job.status = SyncJobStatus.FAILED
+        job.progress_stage = "failed"
         job.finished_at = datetime.now(timezone.utc)
         job.error_message = "The profile update could not be started."
         await session.commit()
         raise ExternalServiceError(
-            "Profile updates are temporarily unavailable. Please try again later."
+            "Profile updates are temporarily unavailable. Please try again later.",
+            details={"job_id": str(job.id)},
         ) from exc
     return job

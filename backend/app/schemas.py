@@ -334,12 +334,33 @@ class ExpertiseTagOut(_ORM):
     domain: Optional[str]
 
 
+class TagPublicationOut(BaseModel):
+    id: UUID
+    doi: str
+    title: Optional[str]
+    publication_year: Optional[int]
+    source_phrases: List[str]
+    excerpts: List[str]
+    confidence: float
+    is_current: bool
+
+
+class PublicationTagOut(BaseModel):
+    tag: ExpertiseTagOut
+    source_phrases: List[str]
+    excerpts: List[str]
+    confidence: float
+    is_current: bool
+    in_profile: bool
+
+
 class UserExpertiseTagOut(_ORM):
     id: UUID
     tag: ExpertiseTagOut
     confidence: float
     source: str
     validated: bool
+    publications: List[TagPublicationOut] = Field(default_factory=list)
 
 
 class RefineTagsRequest(BaseModel):
@@ -355,11 +376,14 @@ class RefineTagsRequest(BaseModel):
 
 class SyncJobOut(_ORM):
     id: UUID
+    nlp_only: bool = False
     trigger: SyncTrigger
     status: SyncJobStatus
     progress_stage: str
     publications_added: int
     tags_added: int
+    abstracts_processed: int = 0
+    abstracts_pending: int = 0
     started_at: Optional[datetime]
     finished_at: Optional[datetime]
     error_message: Optional[str]
@@ -377,6 +401,8 @@ class SyncStatusOut(BaseModel):
     finished_at: Optional[datetime] = None
     publications_added: int = 0
     tags_added: int = 0
+    abstracts_processed: int = 0
+    abstracts_pending: int = 0
     error_message: Optional[str] = None
 
 
@@ -588,7 +614,9 @@ class PublicationOut(_ORM):
     venue: Optional[str]
     publication_year: Optional[int]
     abstract_missing: bool
+    nlp_processed: bool = False
     abstract_text: Optional[str] = None
+    tags: List[PublicationTagOut] = Field(default_factory=list)
 
 
 

@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, extractApiError } from "../api/client";
 import type { RefineTagsRequest, UserExpertiseTag } from "../types";
 import { Banner, EmptyState } from "./Profile";
+import { TagPublicationSources } from "../components/TagEvidence";
 
 export function TagRefinementPage() {
   const [tags, setTags] = useState<UserExpertiseTag[]>([]);
@@ -44,7 +45,15 @@ export function TagRefinementPage() {
 
   useEffect(() => {
     void load();
+    const refresh = () => { void load(); };
+    window.addEventListener("expertise-sync-completed", refresh);
+    return () => window.removeEventListener("expertise-sync-completed", refresh);
   }, []);
+
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (id.startsWith("tag-")) document.getElementById(id)?.scrollIntoView({ block: "center" });
+  }, [tags]);
 
   // Count tags that will remain after pending removals.
   const remainingCount = useMemo(() => {
@@ -125,7 +134,6 @@ export function TagRefinementPage() {
         <h1 className="text-heading-1 font-announce text-text-primary">
           Expertise Tag Refinement
         </h1>
-        <p className="page-description">Validate or remove generated expertise tags and add your own custom tags.</p>
       </header>
 
       {error && <Banner kind="error">{error}</Banner>}
@@ -147,12 +155,13 @@ export function TagRefinementPage() {
               return (
                 <li
                   key={t.id}
-                  className={`flex items-center justify-between gap-4 py-3 ${
+                  id={`tag-${t.tag.id}`}
+                  className={`scroll-mt-6 flex flex-col items-start justify-between gap-4 py-3 sm:flex-row ${
                     removing ? "opacity-50" : ""
                   }`}
                 >
-                  <div className="flex items-center gap-3">
-                    <div>
+                  <div className="min-w-0 flex-1">
+                    <div className="break-words">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-body text-text-primary">
                           {t.tag.canonical_label}
@@ -186,6 +195,11 @@ export function TagRefinementPage() {
                           <dd className="text-text-secondary">{{ ai: "AI", user_validated: "Staff Validated", user_added: "Custom", user: "Custom" }[t.source] ?? t.source.replaceAll("_", " ")}</dd>
                         </div>
                       </dl>
+                      {t.tag.parent_label && <p className="mt-1 text-caption text-text-tertiary">Category: {t.tag.parent_label}</p>}
+                      <TagPublicationSources sources={t.publications} />
+                      {!t.publications.length && t.source !== "user_added" && t.source !== "user" && (
+                        <p className="mt-2 text-caption text-text-tertiary">No recorded publication sources.</p>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">

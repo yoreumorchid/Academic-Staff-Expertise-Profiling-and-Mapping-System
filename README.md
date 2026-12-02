@@ -316,9 +316,9 @@ Status meanings:
 | UC-6 Role-based dashboard | Implemented | Portfolio-derived sidebars, staff/admin view selection, dual-role toggle, and backend portfolio checks exist. The Dashboard presents expertise coverage by department and exact staff membership. Redundant headline statistics and secondary cards are removed. |
 | UC-7 Consult staff profiles | Implemented / final acceptance pending | SQL category/department filtering, stable pagination, aggregate counts and detail views exist. Faculty Administrators have faculty-wide access; department is a filter. PERF-01 is recorded complete; QA-01 remains. |
 | UC-8 Generate expertise profiles | Implemented | ORCID identity resolution, OpenAlex publication harvesting, abstract processing, SciBERT extraction, LLM normalization, tag embedding, and persistence exist. Quality still depends on evaluation and tuning. |
-| UC-9 Supplement abstract | Implemented | Staff can enter an abstract or upload validated, size-limited PDF/DOCX text; embeddings/tags are refreshed. |
+| UC-9 Supplement abstract | Implemented | Staff save/edit pasted or PDF/DOCX abstracts, then batch pending abstracts with Update AI. Papers show extracted tags and stale evidence while awaiting recomputation. Normal Sync skips completed current-version abstracts. |
 | UC-10 Academic background | Implemented | CRUD plus CSV template download and bulk import are available for education, appointment, award, and service records. Both dates are optional; chronology is checked only when both exist. Lists and PDF/DOCX exports omit unknown dates, use Present for open periods, Until for end-only periods, and a single date for single-date awards. |
-| UC-11 Refine expertise tags | Implemented | Staff can validate/remove generated tags and add custom tags with embeddings. Mutations are blocked while that user's sync is active. |
+| UC-11 Refine expertise tags | Implemented | Tags expose source papers, phrases and literal excerpts. Staff validation/custom tags are protected; explicit removals survive later AI updates and can be restored manually. Mutations are blocked during active jobs. |
 | UC-12 Trigger expertise sync | Implemented | First-login, manual, administrator, and quarterly triggers share the Redis/Celery queue and persisted `SyncJob` model. Duplicate active jobs are constrained per user. |
 | UC-13 Input course/grant specs | Implemented | Text and validated, size-limited PDF/DOCX ingestion, embedding, listing, and deletion exist. |
 | UC-14 Match expertise | Partial | Cosine plus one-hop spreading activation, ranked results, saved reports, optional LLM explanation, and PDF export exist. The scoring design still needs evaluation against a defensible labelled set. |
@@ -330,6 +330,36 @@ Status meanings:
 ## Synchronization and Concurrency: Implemented Decisions
 
 The old synchronous-request design is no longer current.
+
+**2026-12-02 NLP correction:** abstract saving no longer performs NLP inside an
+HTTP request or claims AI completion. Update AI queues a batch of pending saved
+abstracts through the existing SyncJob/Celery path. Both it and ordinary Sync skip
+completed unchanged abstracts, report processed/remaining counts, and propagate
+every extraction/normalization batch failure. Real abstract edits invalidate
+completion; title and whitespace-only changes do not. Legacy abstracts require
+one bounded catch-up because old per-paper success cannot be proven. See the
+[workflow, scenarios, migration and report notes](docs/NLP_UPDATE_WORKFLOW.md).
+Earlier incremental-update verification: **56 focused automated cases passed**, including real local
+PostgreSQL and isolated Redis/Celery delivery; frontend production build and
+`alembic check` passed. Browser interaction remains unverified because the
+computer-use safety check could not establish the current Windows browser URL.
+See the [scenario-by-scenario results](backend/evaluation/reports/nlp_update_20261202.md).
+
+**Publication traceability:** production NLP now retains paper identities through
+whole-paper normalization batches and validates returned IDs, source phrases and
+literal excerpts. Successful processing atomically replaces only those papers'
+evidence, preserves other supporting papers and human decisions, and retires
+unsupported previously evidenced unvalidated AI links. Publications and Tag
+Refinement share the same owner-scoped source records. Migration `0c6f38e2a941`
+preserves old records; old pipeline versions need one bounded evidence catch-up.
+
+Current verification: **103 backend cases and 6 React rendering cases passed**,
+including actual isolated Redis/Celery success/failure delivery, source isolation,
+stale/replaced evidence and review protection. Frontend build and Alembic check
+passed. The browser automation host remains unavailable; browser interaction and
+live accuracy improvement are not claimed. The evaluation script distinguishes
+the current prompt from legacy normalization for later controlled comparison.
+See [traceability verification](backend/evaluation/reports/tag_evidence_20261202.md).
 
 - FastAPI creates and commits a `SyncJob`, then publishes only its ID to Celery.
 - Redis is the durable broker; PostgreSQL stores user-visible job state.

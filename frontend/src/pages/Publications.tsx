@@ -5,8 +5,10 @@ import { FieldError } from "./Auth";
  */
 import { FormEvent, useEffect, useState } from "react";
 import { api, extractApiError, extractFieldErrors } from "../api/client";
+import { submitSync } from "../api/sync";
 import type { Publication } from "../types";
 import { Banner } from "./Profile";
+import { PublicationTagChips } from "../components/TagEvidence";
 
 export function PublicationsPage() {
   const [abstractFilter, setAbstractFilter] = useState<"all" | "missing" | "available">("all");
@@ -19,6 +21,7 @@ export function PublicationsPage() {
   const [file, setFile] = useState<File | null>(null);
   const [textBusy, setTextBusy] = useState(false);
   const [fileBusy, setFileBusy] = useState(false);
+  const [nlpBusy, setNlpBusy] = useState(false);
 
   async function load() {
     try {
@@ -31,12 +34,20 @@ export function PublicationsPage() {
 
   useEffect(() => {
     void load();
+    const refresh = () => { void load(); };
+    window.addEventListener("expertise-sync-completed", refresh);
+    return () => window.removeEventListener("expertise-sync-completed", refresh);
   }, []);
+
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (id.startsWith("publication-")) document.getElementById(id)?.scrollIntoView({ block: "center" });
+  }, [pubs]);
 
   function openDrawer(id: string) {
     setOpenId(id);
     setFieldErrors({});
-    setText("");
+    setText(pubs.find(p => p.id === id)?.abstract_text ?? "");
     setFile(null);
     setError(null);
     setInfo(null);
@@ -53,13 +64,12 @@ export function PublicationsPage() {
     setTextBusy(true);
     setError(null);
     try {
-      await api.post(`/profile/publications/${openId}/abstract`, {
-        abstract_text: text,
-      });
-      setInfo("Abstract supplemented. The NLP pipeline has been re-run.");
+      await api.post(`/profile/publications/${openId}/abstract`, { abstract_text: text });
+      setInfo("Abstract saved.");
       setOpenId(null);
       await load();
     } catch (err) {
+      await load();
       const fields = extractFieldErrors(err);
       setFieldErrors(Object.keys(fields).length ? fields : {abstract_text: extractApiError(err, "Supplementation failed.")});
     } finally {
@@ -78,24 +88,33 @@ export function PublicationsPage() {
     try {
       const fd = new FormData();
       fd.append("file", file);
-      await api.post(
-        `/profile/publications/${openId}/abstract/upload`,
-        fd,
-        { headers: { "Content-Type": "multipart/form-data" } },
-      );
-      setInfo(
-        "File parsed and abstract supplemented. NLP pipeline re-run completed.",
-      );
+      await api.post(`/profile/publications/${openId}/abstract/upload`, fd);
+      setInfo("Abstract saved.");
       setOpenId(null);
       setFile(null);
       await load();
     } catch (err) {
+      await load();
       setFieldErrors({file: extractApiError(err, "Upload failed.")});
     } finally {
       setFileBusy(false);
     }
   }
 
+  async function updateAI() {
+    setNlpBusy(true);
+    setError(null);
+    setInfo(null);
+    try {
+      await submitSync(undefined, true);
+    } catch (err) {
+      setError(extractApiError(err, "AI update could not be queued."));
+    } finally {
+      setNlpBusy(false);
+    }
+  }
+
+  const pendingCount = pubs.filter(p => !p.abstract_missing && !p.nlp_processed && p.abstract_text?.trim()).length;
   const visiblePubs = pubs.filter(publication => abstractFilter === "all" || (abstractFilter === "missing" ? publication.abstract_missing : !publication.abstract_missing));
 
   return (
@@ -104,7 +123,6 @@ export function PublicationsPage() {
         <h1 className="text-heading-1 font-announce text-text-primary">
           Publications &amp; Abstracts
         </h1>
-        <p className="page-description">Review your publications and add missing abstracts.</p>
       </header>
 
       {error && <Banner kind="error">{error}</Banner>}
@@ -119,7 +137,13 @@ export function PublicationsPage() {
           <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="pointer-events-none absolute right-3 top-1/2 h-3 w-3 -translate-y-1/2 text-text-secondary"><path d="m4 6 4 4 4-4" /></svg>
           </span>
         </label>
-        <span role="status" className="text-small text-text-secondary">{visiblePubs.length} of {pubs.length} publications</span>
+        <div className="flex items-center gap-4">
+          <span role="status" className="text-small text-text-secondary">{visiblePubs.length} of {pubs.length} publications</span>
+          <button type="button" className="btn-primary" onClick={() => void updateAI()}
+            disabled={nlpBusy || textBusy || fileBusy || pendingCount === 0}>
+            {nlpBusy ? "Queuing..." : `Update AI (${pendingCount})`}
+          </button>
+        </div>
       </div>
       <section className="card overflow-hidden p-0">
         {visiblePubs.length === 0 ? (
@@ -129,7 +153,7 @@ export function PublicationsPage() {
         ) : (
           <ul className="divide-y divide-border-secondary">
             {visiblePubs.map((p) => (
-              <li key={p.id} className="p-5 sm:p-6">
+              <li key={p.id} id={`publication-${p.id}`} className="scroll-mt-6 p-5 sm:p-6">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
                     <h2 className="text-body font-signature leading-normal text-text-primary">
@@ -160,17 +184,24 @@ export function PublicationsPage() {
                           {p.abstract_missing ? "Missing" : "Available"}
                         </dd>
                       </div>
+                      {!p.abstract_missing && (
+                        <div className="inline-flex gap-2">
+                          <dt>AI</dt>
+                          <dd>{p.nlp_processed ? "Updated" : "Pending"}</dd>
+                        </div>
+                      )}
                     </dl>
+                    {p.tags.length > 0 && <PublicationTagChips tags={p.tags} />}
+                    {p.nlp_processed && p.tags.length === 0 && <p className="mt-2 text-small text-text-tertiary">No expertise tags found.</p>}
                   </div>
-                  {p.abstract_missing && (
-                    <button
-                      type="button"
-                      className="btn-primary shrink-0 self-start sm:self-center"
-                      onClick={() => openDrawer(p.id)}
-                    >
-                      Supplement abstract
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="btn-primary shrink-0 self-start sm:self-center"
+                    disabled={textBusy || fileBusy || nlpBusy}
+                    onClick={() => openDrawer(p.id)}
+                  >
+                    {p.abstract_missing ? "Supplement abstract" : "Edit abstract"}
+                  </button>
                 </div>
               </li>
             ))}
@@ -195,13 +226,8 @@ export function PublicationsPage() {
                   id="supplement-title"
                   className="text-heading-3 font-announce text-text-primary"
                 >
-                  Supplement Abstract
+                  {pubs.find(p => p.id === openId)?.abstract_missing ? "Supplement Abstract" : "Edit Abstract"}
                 </h2>
-                <p className="mt-1 text-small leading-relaxed text-text-tertiary">
-                  Paste the abstract from the publisher's page, or upload
-                  the PDF/DOCX. The text is parsed locally and sent through
-                  the same NLP pipeline that runs on quarterly sync.
-                </p>
               </div>
               <button
                 type="button"
@@ -227,8 +253,8 @@ export function PublicationsPage() {
                 onChange={(e) => setText(e.target.value)}
               /><FieldError id="abstract-error" message={fieldErrors.abstract_text} />
               <div className="flex justify-end">
-                <button type="submit" className="btn-primary" disabled={textBusy}>
-                  {textBusy ? "Submitting\u2026" : "Submit text"}
+                <button type="submit" className="btn-primary" disabled={textBusy || fileBusy}>
+                  {textBusy ? "Saving\u2026" : "Save abstract"}
                 </button>
               </div>
             </form>
@@ -248,7 +274,7 @@ export function PublicationsPage() {
                   type="button"
                   className="btn-primary"
                   onClick={submitFile}
-                  disabled={fileBusy || !file}
+                  disabled={fileBusy || textBusy || !file}
                 >
                   {fileBusy ? "Uploading\u2026" : "Upload"}
                 </button>

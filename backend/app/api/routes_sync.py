@@ -18,6 +18,18 @@ from app.services.sync_queue import enqueue_user_sync
 router = APIRouter(prefix="/sync", tags=["sync"])
 
 
+@router.post("/me/nlp", response_model=SyncJobOut, status_code=status.HTTP_202_ACCEPTED)
+async def trigger_pending_nlp(
+    session: AsyncSession = Depends(get_session),
+    actor: User = Depends(get_current_user),
+) -> SyncJobOut:
+    """Process saved pending abstracts without fetching external publications."""
+    job = await enqueue_user_sync(
+        session, actor.id, trigger=SyncTrigger.MANUAL, nlp_only=True,
+    )
+    return SyncJobOut.model_validate(job)
+
+
 @router.post(
     "/me",
     response_model=SyncJobOut,
@@ -123,5 +135,7 @@ async def get_sync_status(
         finished_at=job.finished_at,
         publications_added=job.publications_added,
         tags_added=job.tags_added,
+        abstracts_processed=job.abstracts_processed,
+        abstracts_pending=job.abstracts_pending,
         error_message=job.error_message,
     )

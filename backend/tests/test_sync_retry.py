@@ -20,6 +20,7 @@ def make_service(monkeypatch, *, status=SyncJobStatus.QUEUED, error=None):
     job = SimpleNamespace(
         id=uuid4(), user_id=uuid4(), status=status, started_at=None,
         finished_at=None, error_message=None, progress_stage="queued",
+        nlp_only=False,
     )
     session = SimpleNamespace(
         execute=AsyncMock(return_value=SimpleNamespace(scalar_one_or_none=lambda: job)),

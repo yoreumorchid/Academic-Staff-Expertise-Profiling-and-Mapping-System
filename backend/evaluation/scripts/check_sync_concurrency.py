@@ -60,16 +60,8 @@ async def run() -> dict:
         async def submit(user_id, force_race=False):
             async with sessions() as session:
                 if force_race:
-                    execute = session.execute
-
-                    async def race_execute(statement, *args, **kwargs):
-                        result = await execute(statement, *args, **kwargs)
-                        if any(column.get("entity") is SyncJob for column in getattr(statement, "column_descriptions", [])):
-                            # All five prechecks see no job before any insert.
-                            await asyncio.wait_for(barrier.wait(), timeout=15)
-                        return result
-
-                    session.execute = race_execute
+                    # Start together before the service's per-user row lock.
+                    await asyncio.wait_for(barrier.wait(), timeout=15)
                 try:
                     job = await HarvestService(session).create_job(user_id, trigger=SyncTrigger.MANUAL)
                     return {"status": "queued", "user_id": str(job.user_id)}
@@ -87,7 +79,7 @@ async def run() -> dict:
         assert count == 6, count
         return {"same_user_submissions": 5, "queued": 1, "conflicts": 4,
                 "distinct_user_submissions": 5, "distinct_queued": 5,
-                "persisted_jobs": count, "forced_precheck_race": True,
+                "persisted_jobs": count, "simultaneous_submission_start": True, "user_row_lock": True,
                 "scope": "real PostgreSQL create_job; no broker or worker"}
     finally:
         await engine.dispose()

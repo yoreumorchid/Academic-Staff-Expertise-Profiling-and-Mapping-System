@@ -13,11 +13,14 @@ import csv
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Sequence
+from uuid import NAMESPACE_URL, uuid5
 
 from app.core.config import get_settings
 from evaluation.scripts.tag_metrics import maximum_matches, summarize_counts
 from app.services.embeddings import cosine_similarity, embed_text
-from app.services.llm_normalize import normalize_keywords
+from app.services.llm_normalize import (
+    PUBLICATION_NLP_VERSION, PublicationNLPInput, normalize_keywords, normalize_publication_batch,
+)
 from app.services.nlp_pipeline import extract_keywords
 from evaluation.scripts._common import (
     canonicalise,
@@ -77,6 +80,7 @@ async def _run_pipelines(
     abstracts: list[tuple[str, str, list[str]]],
     k: int,
     pairs_writer: csv.writer | None,
+    normalization_mode: str = "publication",
 ) -> tuple[PipelineScore, PipelineScore, list[dict]]:
     scibert = PipelineScore("scibert_only")
     fused = PipelineScore("scibert_plus_llm")
@@ -94,10 +98,21 @@ async def _run_pipelines(
         raw_metrics = await scibert.add(raw_terms, gold)
 
         normalization_error = None
+        source_evidence = []
         try:
             # Pass the abstract as context so the LLM can disambiguate
             # generic candidate words against the paper's actual topic.
-            normalized = await normalize_keywords(raw_terms, abstract=abstract)
+            if normalization_mode == "legacy":
+                normalized = await normalize_keywords(raw_terms, abstract=abstract)
+            elif raw_terms:
+                results = await normalize_publication_batch([PublicationNLPInput(
+                    publication_id=uuid5(NAMESPACE_URL, str(pub_id)), abstract=abstract[:4000],
+                    phrases=list(dict.fromkeys(raw_terms))[:15],
+                )])
+                normalized = results[0].tags
+                source_evidence = [tag.model_dump() for tag in normalized]
+            else:
+                normalized = []
             norm_terms = [t.canonical_label for t in normalized]
         except Exception as exc:  # noqa: BLE001
             normalization_error = type(exc).__name__
@@ -112,6 +127,7 @@ async def _run_pipelines(
                 "scibert_raw": raw_terms,
                 "scibert_llm": norm_terms,
                 "normalization_error": normalization_error,
+                "source_evidence": source_evidence,
                 "raw_metrics": raw_metrics,
                 "normalized_metrics": normalized_metrics,
             }
@@ -134,6 +150,7 @@ def _markdown(payload: dict) -> str:
 * Gold set: `{payload['gold_path']}` (n={payload['n']})
 * K (top-K predictions for SciBERT raw): {payload['k']}
 * Metric version: 2; document-macro table, pooled-micro and per-document counts in JSON
+* Normalization: {payload['normalization_mode']} / {payload['pipeline_version']}
 * Soft match: one-to-one cosine >= {payload['soft_match']['threshold']} using {payload['soft_match']['model']}
 * Normalization failures (counted as empty output): {payload['normalization_failures']}
 
@@ -151,7 +168,8 @@ abstract, which is the fastest way to diagnose unexpectedly low scores.
 """
 
 
-async def main_async(gold_path: Path, k: int, pairs_path: Path | None, verbose: bool) -> None:
+async def main_async(gold_path: Path, k: int, pairs_path: Path | None, verbose: bool,
+                     normalization_mode: str = "publication") -> None:
     gold = jsonl_lines(gold_path)
     abstracts = [
         (row["publication_id"], row["abstract"], row.get("gold_tags", []))
@@ -170,7 +188,7 @@ async def main_async(gold_path: Path, k: int, pairs_path: Path | None, verbose: 
         pairs_writer.writerow(["publication_id", "raw_keywords", "normalized_tags", "gold_tags"])
 
     try:
-        scibert, fused, per_paper = await _run_pipelines(abstracts, k, pairs_writer)
+        scibert, fused, per_paper = await _run_pipelines(abstracts, k, pairs_writer, normalization_mode)
     finally:
         if pairs_fh is not None:
             pairs_fh.close()
@@ -191,6 +209,11 @@ async def main_async(gold_path: Path, k: int, pairs_path: Path | None, verbose: 
         "generated_at": __import__("datetime").datetime.utcnow().isoformat() + "Z",
         "gold_path": str(gold_path),
         "metric_version": 2,
+        "normalization_mode": normalization_mode,
+        "pipeline_version": PUBLICATION_NLP_VERSION if normalization_mode == "publication" else "legacy-single-paper",
+        "llm_model": get_settings().llm_model,
+        "llm_provider": get_settings().llm_provider,
+        "llm_temperature": get_settings().llm_temperature,
         "normalization_failures": sum(p["normalization_error"] is not None for p in per_paper),
         "n": len(abstracts),
         "k": k,
@@ -213,6 +236,8 @@ async def main_async(gold_path: Path, k: int, pairs_path: Path | None, verbose: 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--gold", type=Path, default=Path("evaluation/datasets/gold_tags.jsonl"))
+    parser.add_argument("--normalization-mode", choices=("publication", "legacy"), default="publication",
+                        help="Current evidence-preserving prompt, or the old single-paper prompt for comparison.")
     parser.add_argument(
         "--k",
         type=int,
@@ -240,7 +265,7 @@ def main() -> None:
         ),
     )
     args = parser.parse_args()
-    asyncio.run(main_async(args.gold, args.k, args.emit_pairs, args.verbose))
+    asyncio.run(main_async(args.gold, args.k, args.emit_pairs, args.verbose, args.normalization_mode))
 
 
 if __name__ == "__main__":

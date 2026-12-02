@@ -20,6 +20,7 @@ from app.schemas import (
     StaffSearchQuery,
 )
 from app.services.staff_search import search_staff as search_staff_service
+from app.services.tag_evidence import load_tag_evidence
 
 router = APIRouter(prefix="/profile", tags=["profile"])
 
@@ -93,6 +94,7 @@ async def get_staff_profile(
         raise ForbiddenError("You may only view your own profile.")
     user = await _load_full_profile(session, user_id)
     ordered_links = _ordered_expertise_links(user)
+    evidence = await load_tag_evidence(session, user_id)
     return StaffProfileDetail(
         id=user.id,
         full_name=user.full_name,
@@ -100,8 +102,8 @@ async def get_staff_profile(
         department=user.department,
         phone_number=user.phone_number,
         tag_labels=[link.tag.canonical_label for link in ordered_links],
-        publications=[publication_to_out(item) for item in user.publications],
-        expertise=[expertise_link_to_out(link) for link in ordered_links],
+        publications=[publication_to_out(item, evidence.publications.get(item.id)) for item in user.publications],
+        expertise=[expertise_link_to_out(link, evidence.tags.get(link.tag_id)) for link in ordered_links],
         has_exportable_data=bool(
             user.expertise_links or user.publications or user.academic_background
         ),

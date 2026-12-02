@@ -21,12 +21,12 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.exceptions import ConflictError, ExternalServiceError, NotFoundError
+from app.core.exceptions import ConflictError, ExternalServiceError, NotFoundError, ValidationFailure
 from app.db.models import (
     AccountStatus,
     ExpertiseTag,
@@ -38,11 +38,16 @@ from app.db.models import (
     SyncTrigger,
     User,
     UserExpertiseTag,
+    UserTagDismissal,
 )
 from app.services.embeddings import embed_text, embed_texts
 from app.services.external_apis import OpenAlexClient, OrcidClient
-from app.services.llm_normalize import NormalizedTag, normalize_keywords
+from app.services.llm_normalize import (
+    PUBLICATION_NLP_VERSION, NormalizedTag, PublicationNLPInput, PublicationNLPResult,
+    normalize_keywords, normalize_publication_batch,
+)
 from app.services.nlp_pipeline import extract_keywords
+from app.services.tag_evidence import replace_publication_evidence
 
 logger = logging.getLogger(__name__)
 
@@ -81,10 +86,12 @@ class HarvestService:
         self._openalex = OpenAlexClient()
 
     # ------------------------------------------------------------------ UC-12
-    async def create_job(self, user_id: UUID, *, trigger: SyncTrigger) -> SyncJob:
+    async def create_job(
+        self, user_id: UUID, *, trigger: SyncTrigger, nlp_only: bool = False
+    ) -> SyncJob:
         """Create a durable queued job, rejecting duplicate active jobs."""
         user = await self._load_sync_user(user_id)
-        if user.orcid_profile is None:
+        if not nlp_only and user.orcid_profile is None:
             raise NotFoundError(
                 "This user does not have an ORCID identifier configured.",
                 details={"user_id": str(user_id)},
@@ -114,6 +121,7 @@ class HarvestService:
             user_id=user.id,
             trigger=trigger,
             status=SyncJobStatus.QUEUED,
+            nlp_only=nlp_only,
         )
         self._session.add(job)
         try:
@@ -152,7 +160,7 @@ class HarvestService:
             return job
 
         user = await self._load_user(job.user_id)
-        if user.orcid_profile is None:
+        if not job.nlp_only and user.orcid_profile is None:
             await self._mark_failed(job_id, "User does not have an ORCID identifier.")
             raise NotFoundError("This user does not have an ORCID identifier configured.")
 
@@ -165,9 +173,15 @@ class HarvestService:
 
         _user_id_str = str(user.id)  # capture before any possible session rollback
         try:
-            publications_added, tags_added, no_new_data = await self._harvest(
-                user, user.orcid_profile, job.id
-            )
+            if job.nlp_only:
+                processed, tags_added = await self._process_pending_abstracts(
+                    user, job.id
+                )
+                publications_added, no_new_data = 0, processed == 0
+            else:
+                publications_added, tags_added, no_new_data = await self._harvest(
+                    user, user.orcid_profile, job.id
+                )
             await self._set_progress(job.id, "finalizing")
             job.publications_added = publications_added
             job.tags_added = tags_added
@@ -175,6 +189,11 @@ class HarvestService:
                 SyncJobStatus.NO_NEW_DATA if no_new_data else SyncJobStatus.SUCCEEDED
             )
             job.progress_stage = "completed"
+            job.finished_at = datetime.now(timezone.utc)
+            if not job.nlp_only:
+                user.orcid_profile.last_sync_at = job.finished_at
+            # Results, completion markers and terminal status are one transaction.
+            await self._session.commit()
         except ExternalServiceError as exc:
             await self._session.rollback()
             if retry_external_errors and exc.retryable:
@@ -190,14 +209,12 @@ class HarvestService:
             raise
         except Exception as exc:  # noqa: BLE001
             await self._session.rollback()
-            await self._mark_failed(job_id, str(exc))
+            await self._mark_failed(
+                job_id, "The profile update failed. Please retry the update."
+            )
             logger.exception("Harvest pipeline failed for user %s", _user_id_str)
             raise
 
-        job.finished_at = datetime.now(timezone.utc)
-        user.orcid_profile.last_sync_at = job.finished_at
-        await self._session.commit()
-        await self._session.refresh(job)
         return job
 
     async def run_for_user(
@@ -235,6 +252,7 @@ class HarvestService:
             select(User)
             .where(User.id == user_id)
             .options(selectinload(User.orcid_profile))
+            .with_for_update()
         )
         user = (await self._session.execute(stmt)).scalar_one_or_none()
         if user is None:
@@ -324,50 +342,13 @@ class HarvestService:
                     )
                     payloads[doi_key] = {}
 
-        if not payloads:
-            return 0, 0, True
-
         existing_dois = {_normalize_doi(p.doi) for p in user.publications}
         new_items = {
-            doi: payload
-            for doi, payload in payloads.items()
+            doi: payload for doi, payload in payloads.items()
             if doi not in existing_dois
         }
-        if not new_items:
-            # If the user already has tags, nothing more to do.
-            if user.expertise_links:
-                return 0, 0, True
-            # No new publications BUT no tags either — the NLP phase must have
-            # crashed on a previous sync (partial-success recovery).  Fall
-            # through and re-run NLP on the already-persisted abstract corpus.
-            abstract_corpus = [
-                p.abstract.abstract_text
-                for p in user.publications
-                if p.abstract is not None and p.abstract.abstract_text
-            ]
-            if not abstract_corpus:
-                return 0, 0, True
-            # Jump straight to NLP — skip publication persistence loop.
-            if len(abstract_corpus) > max_pubs:
-                abstract_corpus = abstract_corpus[:max_pubs]
-            await self._set_progress(job_id, "extracting_keywords")
-            candidate_phrases = await self._extract_candidate_phrases(abstract_corpus)
-            if not candidate_phrases:
-                return 0, 0, True
-            combined_context = "\n\n".join(abstract_corpus[:5])
-            await self._set_progress(job_id, "normalizing_tags")
-            normalized = await normalize_keywords(
-                candidate_phrases, abstract=combined_context
-            )
-            await self._set_progress(job_id, "saving_results")
-            tags_added = await self._persist_tags(user, normalized)
-            return 0, tags_added, False
-
-        # Step 3: Persist publications + abstracts.
-        # ALL new publications are persisted to the database regardless of
-        # ``max_pubs``.  The cap only limits how many flow into the expensive
-        # NLP pipeline below.
-        abstract_corpus: List[str] = []
+        # Store every new publication. The NLP limit applies only to pending
+        # abstracts, which remain discoverable for the next sync when deferred.
         publications_added = 0
         # Track DOIs we've already flushed during this run to prevent
         # duplicate-key violations from payloads that share a DOI.
@@ -413,40 +394,101 @@ class HarvestService:
                         source="openalex",
                     )
                 )
-                abstract_corpus.append(abstract_text)
-                publication.embedding = await embed_text(abstract_text)
 
         await self._session.flush()
 
-        if not abstract_corpus:
-            return publications_added, 0, False
+        processed, tags_added = await self._process_pending_abstracts(user, job_id)
+        return publications_added, tags_added, publications_added == 0 and processed == 0
 
-        # Steps 4–7: SciBERT keywords -> LLM normalization -> persist tags.
-        # Cap to ``max_pubs`` most recent abstracts to keep NLP bounded.
-        # Publications are sorted newest-first (from Step 2 sort), so the
-        # first N abstracts in the corpus are the most recent ones.
-        if len(abstract_corpus) > max_pubs:
-            logger.info(
-                "Capping NLP pipeline to %d most recent abstracts (total: %d)",
-                max_pubs,
-                len(abstract_corpus),
-            )
-            abstract_corpus = abstract_corpus[:max_pubs]
+    async def _process_pending_abstracts(
+        self, user: User, job_id: UUID
+    ) -> Tuple[int, int]:
+        """Commit completion only with embeddings and all NLP/tag batches."""
+        from app.core.config import get_settings
 
-        await self._set_progress(job_id, "extracting_keywords")
-        candidate_phrases = await self._extract_candidate_phrases(abstract_corpus)
-        if not candidate_phrases:
-            return publications_added, 0, False
-
-        # Batch LLM normalization to avoid blowing up the prompt or hitting
-        # provider response limits when the candidate set is large.
-        await self._set_progress(job_id, "normalizing_tags")
-        normalized = await self._normalize_in_batches(
-            candidate_phrases, abstract_corpus
+        pending = (
+            select(Publication)
+            .join(Publication.abstract)
+            .where(Publication.user_id == user.id)
+            .where(or_(PublicationAbstract.nlp_processed_at.is_(None),
+                       PublicationAbstract.nlp_pipeline_version.is_(None),
+                       PublicationAbstract.nlp_pipeline_version != PUBLICATION_NLP_VERSION))
+            .where(func.length(func.trim(PublicationAbstract.abstract_text)) > 0)
         )
-        await self._set_progress(job_id, "saving_results")
-        tags_added = await self._persist_tags(user, normalized)
-        return publications_added, tags_added, False
+        publications = (await self._session.execute(
+            pending.options(selectinload(Publication.abstract))
+            .order_by(Publication.publication_year.desc().nullslast(), Publication.id)
+            .limit(get_settings().max_publications_per_sync)
+        )).scalars().all()
+        if publications:
+            await self._set_progress(job_id, "processing_abstracts")
+            for publication in publications:
+                publication.embedding = await embed_text(publication.abstract.abstract_text)
+                if not publication.embedding:
+                    raise ExternalServiceError("Publication embedding generation returned no vector.")
+            await self._set_progress(job_id, "extracting_keywords")
+            inputs = await self._extract_publication_candidates(publications)
+            normalized = [PublicationNLPResult(publication_id=p.publication_id, tags=[])
+                          for p in inputs if not p.phrases]
+            if any(p.phrases for p in inputs):
+                await self._set_progress(job_id, "normalizing_tags")
+                normalized.extend(await self._normalize_publications(inputs))
+            await self._set_progress(job_id, "saving_results")
+            tags_added = await self._persist_tags(user, [tag for p in normalized for tag in p.tags])
+            await replace_publication_evidence(self._session, user.id, publications, normalized)
+            for publication in publications:
+                publication.abstract.nlp_processed_at = datetime.now(timezone.utc)
+                publication.abstract.nlp_pipeline_version = PUBLICATION_NLP_VERSION
+            await self._session.flush()
+        else:
+            tags_added = 0
+
+        # A capped run must not imply the whole corpus is done.
+        remaining = await self._session.scalar(
+            select(func.count()).select_from(PublicationAbstract)
+            .join(Publication)
+            .where(Publication.user_id == user.id)
+            .where(or_(PublicationAbstract.nlp_processed_at.is_(None),
+                       PublicationAbstract.nlp_pipeline_version.is_(None),
+                       PublicationAbstract.nlp_pipeline_version != PUBLICATION_NLP_VERSION))
+            .where(func.length(func.trim(PublicationAbstract.abstract_text)) > 0)
+        )
+        job = await self._session.get(SyncJob, job_id)
+        job.abstracts_processed = len(publications)
+        job.abstracts_pending = remaining
+        return len(publications), tags_added
+
+    async def _extract_publication_candidates(
+        self, publications: List[Publication],
+    ) -> List[PublicationNLPInput]:
+        inputs = []
+        for publication in publications:
+            text = publication.abstract.abstract_text
+            keywords = await extract_keywords(text, top_k=15)
+            inputs.append(PublicationNLPInput(
+                publication_id=publication.id, abstract=text[:4000],
+                phrases=list(dict.fromkeys(phrase for phrase, _ in keywords))[:15],
+            ))
+        return inputs
+
+    async def _normalize_publications(
+        self, papers: List[PublicationNLPInput],
+    ) -> List[PublicationNLPResult]:
+        """Pack whole papers up to the existing 50-candidate call budget."""
+        results = []
+        batch = []
+        count = 0
+        for paper in papers:
+            if not paper.phrases:
+                continue
+            if batch and count + len(paper.phrases) > 50:
+                results.extend(await normalize_publication_batch(batch))
+                batch, count = [], 0
+            batch.append(paper)
+            count += len(paper.phrases)
+        if batch:
+            results.extend(await normalize_publication_batch(batch))
+        return results
 
     async def _normalize_in_batches(
         self,
@@ -454,7 +496,7 @@ class HarvestService:
         abstracts: List[str],
         batch_size: int = 50,
     ) -> List[NormalizedTag]:
-        """Call the LLM in batches and concatenate the resulting tags.
+        """Legacy pooled evaluation path; production uses _normalize_publications.
 
         For prolific researchers (50+ abstracts → 200+ candidate phrases) a
         single LLM call risks truncation, timeouts, or unparseable JSON.
@@ -473,15 +515,7 @@ class HarvestService:
             ctx = "\n\n".join(abstracts[ctx_start : ctx_start + 10]) or "\n\n".join(
                 abstracts[:10]
             )
-            try:
-                batch_tags = await normalize_keywords(chunk, abstract=ctx)
-            except Exception:  # noqa: BLE001
-                logger.exception(
-                    "LLM normalization batch %d/%d failed; continuing",
-                    batch_idx // batch_size + 1,
-                    (len(phrases) + batch_size - 1) // batch_size,
-                )
-                continue
+            batch_tags = await normalize_keywords(chunk, abstract=ctx)
             for tag in batch_tags:
                 key = tag.canonical_label.strip().lower()
                 if key and key not in seen_labels:
@@ -493,11 +527,7 @@ class HarvestService:
         """Run SciBERT on every abstract and merge the keyword sets."""
         merged: Dict[str, float] = {}
         for abstract in abstracts:
-            try:
-                keywords = await extract_keywords(abstract, top_k=15)
-            except Exception:  # noqa: BLE001 — skip the abstract, keep going.
-                logger.exception("SciBERT extraction failed on one abstract")
-                continue
+            keywords = await extract_keywords(abstract, top_k=15)
             for phrase, score in keywords:
                 merged[phrase] = max(merged.get(phrase, 0.0), score)
         # Sort by score; let downstream batching control LLM prompt size.
@@ -514,11 +544,11 @@ class HarvestService:
             return 0
 
         existing_stmt = select(ExpertiseTag).where(
-            ExpertiseTag.canonical_label.in_(labels)
-        )
+            func.lower(ExpertiseTag.canonical_label).in_([label.lower() for label in labels])
+        ).order_by(ExpertiseTag.created_at, ExpertiseTag.id)
         existing_rows = (await self._session.execute(existing_stmt)).scalars().all()
         existing_map: Dict[str, ExpertiseTag] = {
-            row.canonical_label: row for row in existing_rows
+            row.canonical_label.lower(): row for row in existing_rows
         }
 
         # Create missing canonical tags and assign embeddings in one batch.
@@ -526,7 +556,8 @@ class HarvestService:
         new_tags_by_label: Dict[str, ExpertiseTag] = {}
         for tag_payload in tags:
             label = tag_payload.canonical_label.strip()
-            if not label or label in existing_map or label in new_tags_by_label:
+            key = label.lower()
+            if not label or key in existing_map or key in new_tags_by_label:
                 continue
             tag = ExpertiseTag(
                 canonical_label=label,
@@ -534,13 +565,15 @@ class HarvestService:
                 domain=tag_payload.domain,
             )
             self._session.add(tag)
-            new_tags_by_label[label] = tag
+            new_tags_by_label[key] = tag
             to_embed.append(label)
 
         if to_embed:
             vectors = await embed_texts(to_embed)
+            if len(vectors) != len(to_embed) or any(not vector for vector in vectors):
+                raise ExternalServiceError("Expertise embedding generation returned incomplete vectors.")
             for label, vector in zip(to_embed, vectors):
-                new_tags_by_label[label].embedding = vector
+                new_tags_by_label[label.lower()].embedding = vector
         await self._session.flush()
 
         # Attach to user (avoid duplicate links).
@@ -550,12 +583,14 @@ class HarvestService:
         existing_links = {
             link.tag_id for link in (await self._session.execute(link_stmt)).scalars()
         }
+        dismissed = set((await self._session.scalars(select(UserTagDismissal.tag_id).where(
+            UserTagDismissal.user_id == user.id))).all())
 
         added = 0
         for tag_payload in tags:
             label = tag_payload.canonical_label.strip()
-            tag = existing_map.get(label) or new_tags_by_label.get(label)
-            if tag is None or tag.id in existing_links:
+            tag = existing_map.get(label.lower()) or new_tags_by_label.get(label.lower())
+            if tag is None or tag.id in existing_links or tag.id in dismissed:
                 continue
             self._session.add(
                 UserExpertiseTag(
@@ -572,18 +607,39 @@ class HarvestService:
         return added
 
     # ------------------------------------------------------------------ UC-9
-    async def regenerate_tags_from_abstract(
-        self, user_id: UUID, abstract_text: str
-    ) -> int:
-        """Reprocess a single supplemented abstract through the pipeline (UC-9)."""
-        user = await self._load_user(user_id)
-        keywords = await extract_keywords(abstract_text, top_k=15)
-        if not keywords:
-            return 0
-        normalized = await normalize_keywords(
-            [k for k, _ in keywords], abstract=abstract_text
-        )
-        return await self._persist_tags(user, normalized)
+    async def supplement_abstract(
+        self, user_id: UUID, publication_id: UUID, text: str
+    ) -> Publication:
+        """Save input without expensive NLP; batch updates consume pending rows."""
+        from app.services.sync_queue import ensure_user_sync_inactive
+
+        # Use the same user lock as create_job: submission must not race a save
+        # and let a worker mark old content as completion of a newer abstract.
+        await self._session.execute(select(User.id).where(User.id == user_id).with_for_update())
+        await ensure_user_sync_inactive(self._session, user_id)
+        publication = (await self._session.execute(
+            select(Publication).where(Publication.id == publication_id)
+            .where(Publication.user_id == user_id)
+            .options(selectinload(Publication.abstract))
+        )).scalar_one_or_none()
+        if publication is None:
+            raise NotFoundError("Publication not found.")
+        if len(text.strip()) < 200:
+            raise ValidationFailure("Provide a more comprehensive abstract (minimum 200 characters).")
+        previous_text = publication.abstract.abstract_text if publication.abstract else ""
+        changed = " ".join(previous_text.split()) != " ".join(text.split())
+        if publication.abstract is None:
+            publication.abstract = PublicationAbstract(publication_id=publication.id)
+        publication.abstract.abstract_text = text
+        publication.abstract.source = "manual"
+        publication.abstract.supplemented_by_user_id = user_id
+        publication.abstract_missing = False
+        if changed:
+            publication.abstract.nlp_processed_at = None
+            publication.abstract.nlp_pipeline_version = None
+            publication.embedding = None
+        await self._session.commit()
+        return publication
 
 
 # ---------------------------------------------------------------------------

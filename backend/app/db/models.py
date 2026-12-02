@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import enum
 from datetime import date, datetime
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 from uuid import UUID
 
 from sqlalchemy import (
@@ -249,6 +249,8 @@ class PublicationAbstract(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ForeignKey("publications.id", ondelete="CASCADE"), nullable=False, unique=True
     )
     abstract_text: Mapped[str] = mapped_column(Text, nullable=False)
+    nlp_processed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    nlp_pipeline_version: Mapped[Optional[str]] = mapped_column(String(64))
     source: Mapped[str] = mapped_column(String(32), nullable=False, default="openalex")
     supplemented_by_user_id: Mapped[Optional[UUID]] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
@@ -296,6 +298,37 @@ class UserExpertiseTag(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     user: Mapped[User] = relationship(back_populates="expertise_links")
     tag: Mapped[ExpertiseTag] = relationship(back_populates="user_links")
+
+
+class PublicationTagEvidence(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "publication_tag_evidence"
+    __table_args__ = (
+        UniqueConstraint("publication_id", "tag_id", name="uq_publication_tag_evidence"),
+    )
+
+    publication_id: Mapped[UUID] = mapped_column(
+        ForeignKey("publications.id", ondelete="CASCADE"), nullable=False
+    )
+    # Reverse lookup: the publications supporting one profile tag.
+    tag_id: Mapped[UUID] = mapped_column(
+        ForeignKey("expertise_tags.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    abstract_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_phrases: Mapped[List[str]] = mapped_column(ARRAY(Text), nullable=False)
+    excerpts: Mapped[List[str]] = mapped_column(ARRAY(Text), nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False)
+    processing_metadata: Mapped[Dict[str, Any]] = mapped_column(JSONB, nullable=False)
+
+
+class UserTagDismissal(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """An explicit removal must survive future AI updates."""
+    __tablename__ = "user_tag_dismissals"
+    __table_args__ = (
+        UniqueConstraint("user_id", "tag_id", name="uq_user_tag_dismissal"),
+    )
+
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    tag_id: Mapped[UUID] = mapped_column(ForeignKey("expertise_tags.id", ondelete="CASCADE"), nullable=False)
 
 
 # ---------------------------------------------------------------------------
@@ -355,6 +388,7 @@ class SyncJob(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     trigger: Mapped[SyncTrigger] = mapped_column(
         Enum(SyncTrigger, name="sync_trigger"), nullable=False
     )
+    nlp_only: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     status: Mapped[SyncJobStatus] = mapped_column(
         Enum(SyncJobStatus, name="sync_job_status"),
         nullable=False,
@@ -368,6 +402,8 @@ class SyncJob(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     error_message: Mapped[Optional[str]] = mapped_column(Text)
     publications_added: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     tags_added: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    abstracts_processed: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    abstracts_pending: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
     user: Mapped[User] = relationship(back_populates="sync_jobs")
 

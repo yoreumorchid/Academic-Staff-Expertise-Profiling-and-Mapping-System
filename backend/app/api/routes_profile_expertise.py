@@ -5,18 +5,20 @@ from typing import List
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.api.dependencies import get_current_user
 from app.api.profile_responses import expertise_link_to_out
 from app.core.exceptions import ValidationFailure
-from app.db.models import ExpertiseTag, User, UserExpertiseTag
+from app.db.models import ExpertiseTag, User, UserExpertiseTag, UserTagDismissal
 from app.db.session import get_session
 from app.schemas import RefineTagsRequest, UserExpertiseTagOut
 from app.services.embeddings import embed_texts
 from app.services.sync_queue import ensure_user_sync_inactive
+from app.services.tag_evidence import load_tag_evidence
 
 router = APIRouter(tags=["profile"])
 
@@ -37,7 +39,8 @@ async def list_expertise(
         .order_by(UserExpertiseTag.confidence.desc())
     )
     rows = (await session.execute(stmt)).scalars().all()
-    return [expertise_link_to_out(link) for link in rows]
+    evidence = await load_tag_evidence(session, actor.id)
+    return [expertise_link_to_out(link, evidence.tags.get(link.tag_id)) for link in rows]
 
 
 @router.post(
@@ -50,6 +53,7 @@ async def refine_expertise(
     session: AsyncSession = Depends(get_session),
     actor: User = Depends(get_current_user),
 ) -> List[UserExpertiseTagOut]:
+    await session.execute(select(User.id).where(User.id == actor.id).with_for_update())
     await ensure_user_sync_inactive(session, actor.id)
 
     if payload.remove_tag_ids:
@@ -59,6 +63,9 @@ async def refine_expertise(
             .where(UserExpertiseTag.tag_id.in_(payload.remove_tag_ids))
         )
         for link in (await session.execute(stmt)).scalars().all():
+            await session.execute(insert(UserTagDismissal).values(
+                user_id=actor.id, tag_id=link.tag_id,
+            ).on_conflict_do_nothing(constraint="uq_user_tag_dismissal"))
             await session.delete(link)
 
     if payload.validate_tag_ids:
@@ -90,40 +97,52 @@ async def refine_expertise(
             "visibility. Add or restore a tag before saving.",
         )
     await session.commit()
-    return [expertise_link_to_out(link) for link in remaining]
+    evidence = await load_tag_evidence(session, actor.id)
+    return [expertise_link_to_out(link, evidence.tags.get(link.tag_id)) for link in remaining]
 
 
 async def _add_custom_tags(
     session: AsyncSession, user_id: UUID, labels: List[str]
 ) -> None:
     existing_stmt = select(ExpertiseTag).where(
-        ExpertiseTag.canonical_label.in_(labels)
+        func.lower(ExpertiseTag.canonical_label).in_([label.lower() for label in labels])
     )
     existing = {
-        row.canonical_label: row
+        row.canonical_label.lower(): row
         for row in (await session.execute(existing_stmt)).scalars().all()
     }
-    labels_to_embed = [label for label in labels if label not in existing]
+    labels = list({label.lower(): label for label in labels}.values())
+    labels_to_embed = [label for label in labels if label.lower() not in existing]
     new_tags: dict[str, ExpertiseTag] = {}
     for label in labels_to_embed:
         tag = ExpertiseTag(canonical_label=label)
         session.add(tag)
-        new_tags[label] = tag
+        new_tags[label.lower()] = tag
 
     if labels_to_embed:
         vectors = await embed_texts(labels_to_embed)
+        if len(vectors) != len(labels_to_embed) or any(not vector for vector in vectors):
+            from app.core.exceptions import ExternalServiceError
+            raise ExternalServiceError("Custom tag embedding returned incomplete vectors.")
         for label, vector in zip(labels_to_embed, vectors):
-            new_tags[label].embedding = vector
+            new_tags[label.lower()].embedding = vector
     await session.flush()
 
-    link_stmt = select(UserExpertiseTag.tag_id).where(
+    link_stmt = select(UserExpertiseTag).where(
         UserExpertiseTag.user_id == user_id
     )
-    owned = {row[0] for row in (await session.execute(link_stmt)).all()}
+    owned = {row.tag_id: row for row in (await session.execute(link_stmt)).scalars().all()}
 
     for label in labels:
-        tag = existing.get(label) or new_tags.get(label)
-        if tag is None or tag.id in owned:
+        tag = existing.get(label.lower()) or new_tags.get(label.lower())
+        if tag is None:
+            continue
+        await session.execute(delete(UserTagDismissal).where(
+            UserTagDismissal.user_id == user_id, UserTagDismissal.tag_id == tag.id))
+        if tag.id in owned:
+            owned[tag.id].source = "user_added"
+            owned[tag.id].validated = True
+            owned[tag.id].confidence = 1.0
             continue
         session.add(
             UserExpertiseTag(

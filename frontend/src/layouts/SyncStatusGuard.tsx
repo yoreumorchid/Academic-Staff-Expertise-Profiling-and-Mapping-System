@@ -132,16 +132,21 @@ export function SyncStatusGuard() {
               {completedJob.status === "failed"
                 ? "Profile update could not be completed"
                 : completedJob.status === "no_new_data"
-                  ? "The expertise profile is up to date"
+                  ? completedJob.abstracts_pending > 0 ? "No change in this update" : "The expertise profile is up to date"
                   : "Profile update completed"}
             </h2>
             <p className="mt-3 text-body text-text-secondary">
               {completedJob.status === "failed"
                 ? completedJob.error_message ?? "The profile update could not be completed."
                 : completedJob.status === "no_new_data"
-                  ? "No new publications or expertise tags were found."
-                  : `${completedJob.publications_added} publication(s) and ${completedJob.tags_added} expertise tag(s) were added.`}
+                  ? "No unprocessed abstracts or new publications in this update."
+                  : `${completedJob.abstracts_processed} abstract(s) processed. ${completedJob.publications_added} publication(s) and ${completedJob.tags_added} expertise tag(s) added.`}
             </p>
+            {completedJob.status !== "failed" && completedJob.abstracts_pending > 0 && (
+              <p className="mt-2 text-small text-text-secondary">
+                {completedJob.abstracts_pending} abstract(s) awaiting AI processing. Run Sync to continue.
+              </p>
+            )}
             <button
               className="btn-primary mt-5"
               onClick={() => setCompletedJob(null)}
