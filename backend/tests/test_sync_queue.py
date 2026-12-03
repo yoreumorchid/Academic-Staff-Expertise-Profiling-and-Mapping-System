@@ -31,6 +31,14 @@ def test_enqueue_marks_job_failed_when_redis_is_unavailable(
     class FakeSession:
         committed = False
 
+        async def execute(self, statement):
+            values = statement.compile().params
+            for name in ("status", "progress_stage", "finished_at", "error_message"):
+                setattr(job, name, values[name])
+
+        async def refresh(self, job):
+            pass
+
         async def commit(self):
             self.committed = True
 

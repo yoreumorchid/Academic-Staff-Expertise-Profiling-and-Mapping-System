@@ -13,8 +13,8 @@ names existing verification assets and explicitly retains missing results.
 | Problem / UC | Implementation | Verification and current result |
 |---|---|---|
 | Controlled onboarding: UC-1/2 | `routes_auth`, `routes_admin`, Auth | Security and demo-account tests; live approval/rejection/email acceptance pending. |
-| Identity and recovery: UC-3/4 | `routes_auth`, auth dependencies, Auth | Security / first-login tests; password-reset delivery and token expiry acceptance pending. |
-| Notifications: UC-5 | Notification service / task integrations | Observe delivery and failure records in configured mail environment; no delivery claimed here. |
+| Identity and recovery: UC-3/4 | `routes_auth`, auth dependencies, Auth | Focused HTTP/PostgreSQL recovery, failure/recovery, expiry and one-time-link cases: `tests/api/test_notification_delivery.py`. Real inbox/browser acceptance remains pending. |
+| Notifications: UC-5 | Notification service | Bounded request-time SMTP retries and persisted terminal state/count: same focused API file. Live SMTP-provider/inbox acceptance and restart recovery are not established by substituted-provider tests. |
 | Role-appropriate navigation: UC-6 | Dependencies, layouts, Dashboard/AdminHome | Backend permission tests exist; unfamiliar-user role/view recognition remains UI-01. |
 | Discover staff: UC-7 | `routes_profile`, StaffDirectory/Profile | `test_staff_search`; workload search latency remains PERF-02. |
 | Fresh expertise generation: UC-8 | Harvest, external APIs, NLP, Celery | Seven fresh pilot profiles prepared; paging regression 8 passed. Human accuracy and full queue recovery remain pending. |

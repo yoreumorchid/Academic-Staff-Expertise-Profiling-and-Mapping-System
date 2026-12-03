@@ -17,6 +17,7 @@ from app.db.models import ExpertiseTag, User, UserExpertiseTag, UserTagDismissal
 from app.db.session import get_session
 from app.schemas import RefineTagsRequest, UserExpertiseTagOut
 from app.services.embeddings import embed_texts
+from app.services.expertise_tags import lock_expertise_labels
 from app.services.sync_queue import ensure_user_sync_inactive
 from app.services.tag_evidence import load_tag_evidence
 
@@ -53,7 +54,6 @@ async def refine_expertise(
     session: AsyncSession = Depends(get_session),
     actor: User = Depends(get_current_user),
 ) -> List[UserExpertiseTagOut]:
-    await session.execute(select(User.id).where(User.id == actor.id).with_for_update())
     await ensure_user_sync_inactive(session, actor.id)
 
     if payload.remove_tag_ids:
@@ -104,6 +104,7 @@ async def refine_expertise(
 async def _add_custom_tags(
     session: AsyncSession, user_id: UUID, labels: List[str]
 ) -> None:
+    await lock_expertise_labels(session, labels)
     existing_stmt = select(ExpertiseTag).where(
         func.lower(ExpertiseTag.canonical_label).in_([label.lower() for label in labels])
     )

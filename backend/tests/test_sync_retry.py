@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -13,6 +14,7 @@ from celery.exceptions import Retry
 from app.core.exceptions import ExternalServiceError
 from app.db.models import SyncJobStatus
 from app.services.harvest import HarvestService
+from app.services import harvest
 from app.tasks import sync
 
 
@@ -21,13 +23,25 @@ def make_service(monkeypatch, *, status=SyncJobStatus.QUEUED, error=None):
         id=uuid4(), user_id=uuid4(), status=status, started_at=None,
         finished_at=None, error_message=None, progress_stage="queued",
         nlp_only=False,
+        external_retries=0,
     )
     session = SimpleNamespace(
         execute=AsyncMock(return_value=SimpleNamespace(scalar_one_or_none=lambda: job)),
         get=AsyncMock(return_value=job), commit=AsyncMock(), rollback=AsyncMock(),
         refresh=AsyncMock(),
     )
+    async def execute(statement):
+        if statement.is_update:
+            for name, value in statement.compile().params.items():
+                if name in ("status", "progress_stage", "finished_at", "error_message"):
+                    setattr(job, name, value)
+        return SimpleNamespace(scalar_one_or_none=lambda: job)
+    session.execute.side_effect = execute
     service = HarvestService(session)
+    @asynccontextmanager
+    async def lock(session, job_id):
+        yield session
+    monkeypatch.setattr(harvest, "locked_sync_session", lock)
     user = SimpleNamespace(id=job.user_id, orcid_profile=SimpleNamespace(last_sync_at=None))
     monkeypatch.setattr(service, "_load_user", AsyncMock(return_value=user))
     monkeypatch.setattr(service, "_harvest", AsyncMock(

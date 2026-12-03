@@ -37,6 +37,10 @@ celery_app.conf.update(
         "interval_max": 1,
     },
     beat_schedule={
+        "recover-expertise-sync": {
+            "task": "sync.recover_jobs",
+            "schedule": 60.0,
+        },
         "quarterly-expertise-sync": {
             "task": "sync.enqueue_quarterly",
             "schedule": crontab(

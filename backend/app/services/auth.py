@@ -22,6 +22,7 @@ from sqlalchemy.orm import selectinload
 from app.core.config import get_settings
 from app.core.exceptions import (
     ConflictError,
+    ExternalServiceError,
     ForbiddenError,
     NotFoundError,
     UnauthorizedError,
@@ -244,7 +245,21 @@ class AuthService:
             )
         )
         await self._session.commit()
-        await NotificationService(self._session).notify_password_reset(user, token_value)
+        notification = await NotificationService(self._session).notify_password_reset(user, token_value)
+        if not notification.delivered:
+            # Persist the failure log before raising: get_session rolls back
+            # uncommitted work on errors. Revoke only this request's link.
+            await self._session.execute(
+                delete(PasswordResetToken).where(
+                    PasswordResetToken.user_id == user.id,
+                    PasswordResetToken.token_hash == token_hash,
+                )
+            )
+            await self._session.commit()
+            raise ExternalServiceError(
+                "Could not send the password reset email. Please try again later.",
+                details={"field": "email"},
+            )
         await self._session.commit()
 
     async def consume_reset_token(self, token: str, new_password: str) -> None:

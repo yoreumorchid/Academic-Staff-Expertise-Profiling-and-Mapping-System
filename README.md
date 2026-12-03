@@ -311,8 +311,8 @@ Status meanings:
 | UC-1 Register account | Implemented | Staff/admin registration, ORCID and portfolio validation, pending account creation, and duplicate-email handling exist. |
 | UC-2 Authorize registration | Implemented | Faculty Manager can list, approve, or reject pending registrations; outcome email is sent/logged. Needs broader integration coverage. |
 | UC-3 Login | Implemented | JWT login, pending-account rejection, role-aware redirect data, dual-role data, and first-login sync enqueueing exist. First-login behavior has focused tests. |
-| UC-4 Reset/change password | Implemented | Forgot/reset/change flows and email delivery exist. Only SHA-256 digests of high-entropy reset tokens are stored; new requests revoke earlier links, and invalid/expired links have focused tests. |
-| UC-5 Notification email | Implemented | SMTP-backed registration and password-reset notifications plus notification logging exist. Delivery depends on valid SMTP configuration. |
+| UC-4 Reset/change password | Implemented | Forgot/reset/change flows exist. Only SHA-256 digests of high-entropy reset tokens are stored; new requests revoke earlier links. Reset email failure returns 503, preserves the failure log and revokes that request's token. Recovery, expiry, superseded links and one-time use have focused API tests. |
+| UC-5 Notification email | Implemented | SMTP-backed registration and reset notifications retry transient failures twice at one-second intervals, with a five-second whole-attempt deadline. Permanent failures stop immediately. Final state and retry count are persisted. Retries run within the request; restart recovery/deferred mail jobs are not implemented. SMTP acceptance does not prove inbox delivery. Focused API cases: `backend/tests/api/test_notification_delivery.py`. |
 | UC-6 Role-based dashboard | Implemented | Portfolio-derived sidebars, staff/admin view selection, dual-role toggle, and backend portfolio checks exist. The Dashboard presents expertise coverage by department and exact staff membership. Redundant headline statistics and secondary cards are removed. |
 | UC-7 Consult staff profiles | Implemented / final acceptance pending | SQL category/department filtering, stable pagination, aggregate counts and detail views exist. Faculty Administrators have faculty-wide access; department is a filter. PERF-01 is recorded complete; QA-01 remains. |
 | UC-8 Generate expertise profiles | Implemented | ORCID identity resolution, OpenAlex publication harvesting, abstract processing, SciBERT extraction, LLM normalization, tag embedding, and persistence exist. Quality still depends on evaluation and tuning. |
@@ -367,6 +367,21 @@ See [traceability verification](backend/evaluation/reports/tag_evidence_20261202
   user, protecting the invariant across concurrent API requests.
 - Celery uses late acknowledgement, worker-loss rejection, prefetch `1`, finite
   broker connection behavior, and a one-hour visibility timeout.
+- Celery Beat also runs `sync.recover_jobs` every minute. After a two-minute
+  dispatch grace period it republishes queued jobs whose delivery was lost and
+  requeues orphaned running jobs using the same job ID. Recovery requires both
+  Beat and a worker to be running; it resumes after those services restart.
+- Execution holds a PostgreSQL advisory lock on its database connection across
+  commits. Recovery and duplicate deliveries cannot take over a live execution,
+  even after one hour; process death releases the lock when PostgreSQL detects
+  the disconnected session. This detects lost workers, not hung live processes.
+- Crash restarts are limited to two per job; the next orphaned attempt becomes
+  `FAILED` and permits a new manual submission. Provider retries are also capped
+  at two and persisted so recovery cannot reset that budget. Broker outages
+  during recovery retain `QUEUED` for a later scan without consuming crash retries.
+- When deploying this change, stop old workers before applying Alembic migrations
+  and restart the API, workers and Beat together: old workers do not hold the
+  execution lock. Recovery uses the existing Celery queue and PostgreSQL ledger.
 - Progress stages include profile resolution, publication fetching, abstract
   processing, keyword extraction, tag normalization, persistence, and finalizing.
 - The frontend polls `/sync/jobs/{id}` approximately every three seconds and

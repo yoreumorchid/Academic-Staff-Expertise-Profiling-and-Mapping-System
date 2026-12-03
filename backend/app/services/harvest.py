@@ -41,6 +41,7 @@ from app.db.models import (
     UserTagDismissal,
 )
 from app.services.embeddings import embed_text, embed_texts
+from app.services.expertise_tags import lock_expertise_labels
 from app.services.external_apis import OpenAlexClient, OrcidClient
 from app.services.llm_normalize import (
     PUBLICATION_NLP_VERSION, NormalizedTag, PublicationNLPInput, PublicationNLPResult,
@@ -48,6 +49,7 @@ from app.services.llm_normalize import (
 )
 from app.services.nlp_pipeline import extract_keywords
 from app.services.tag_evidence import replace_publication_evidence
+from app.services.sync_recovery import DISPATCH_GRACE, MAX_EXTERNAL_RETRIES, locked_sync_session
 
 logger = logging.getLogger(__name__)
 
@@ -122,6 +124,7 @@ class HarvestService:
             trigger=trigger,
             status=SyncJobStatus.QUEUED,
             nlp_only=nlp_only,
+            dispatch_after=datetime.now(timezone.utc) + DISPATCH_GRACE,
         )
         self._session.add(job)
         try:
@@ -137,7 +140,20 @@ class HarvestService:
     async def run_job(
         self, job_id: UUID, *, retry_external_errors: bool = False
     ) -> SyncJob:
-        """Execute one queued job. The database row is the source of truth."""
+        """Execute only while holding the job's database execution lock."""
+        async with locked_sync_session(self._session, job_id) as locked:
+            if locked is None:
+                job = await self._session.get(SyncJob, job_id)
+                if job is None:
+                    raise NotFoundError("Sync job not found.")
+                return job
+            service = self if locked is self._session else HarvestService(locked)
+            return await service._run_locked_job(job_id, retry_external_errors=retry_external_errors)
+
+    async def _run_locked_job(
+        self, job_id: UUID, *, retry_external_errors: bool = False
+    ) -> SyncJob:
+        """The caller must hold the execution lock for this entire attempt."""
         # Serialize delivery claims until RUNNING is committed. A plain get()
         # lets two workers both observe QUEUED and start the same pipeline.
         job = (await self._session.execute(
@@ -150,19 +166,10 @@ class HarvestService:
             SyncJobStatus.SUCCEEDED, SyncJobStatus.NO_NEW_DATA, SyncJobStatus.FAILED
         ):
             return job
-        if (
-            job.status == SyncJobStatus.RUNNING
-            and job.started_at is not None
-            and datetime.now(timezone.utc) - job.started_at < timedelta(hours=1)
-        ):
-            # Celery can redeliver a message before the original worker has
-            # acknowledged it. Do not execute the same user's pipeline twice.
+        if job.status == SyncJobStatus.RUNNING:
+            # Only the recovery scanner may requeue an orphan and charge its
+            # persisted crash budget. Message age never proves worker death.
             return job
-
-        user = await self._load_user(job.user_id)
-        if not job.nlp_only and user.orcid_profile is None:
-            await self._mark_failed(job_id, "User does not have an ORCID identifier.")
-            raise NotFoundError("This user does not have an ORCID identifier configured.")
 
         job.status = SyncJobStatus.RUNNING
         job.progress_stage = "resolving_profile"
@@ -171,8 +178,11 @@ class HarvestService:
         job.error_message = None
         await self._session.commit()
 
-        _user_id_str = str(user.id)  # capture before any possible session rollback
+        _user_id_str = str(job.user_id)
         try:
+            user = await self._load_user(job.user_id)
+            if not job.nlp_only and user.orcid_profile is None:
+                raise NotFoundError("This user does not have an ORCID identifier configured.")
             if job.nlp_only:
                 processed, tags_added = await self._process_pending_abstracts(
                     user, job.id
@@ -196,13 +206,16 @@ class HarvestService:
             await self._session.commit()
         except ExternalServiceError as exc:
             await self._session.rollback()
-            if retry_external_errors and exc.retryable:
+            job = await self._session.get(SyncJob, job_id)
+            if retry_external_errors and exc.retryable and job.external_retries < MAX_EXTERNAL_RETRIES:
                 # Keep the active-job invariant and UI guard during backoff.
-                job = await self._session.get(SyncJob, job_id)
+                job.external_retries += 1
                 job.status = SyncJobStatus.QUEUED
                 job.progress_stage = "queued"
                 job.finished_at = None
                 job.error_message = None
+                job.dispatch_after = (datetime.now(timezone.utc) + DISPATCH_GRACE
+                                      + timedelta(seconds=30 * job.external_retries))
                 await self._session.commit()
             else:
                 await self._mark_failed(job_id, exc.message)
@@ -252,7 +265,9 @@ class HarvestService:
             select(User)
             .where(User.id == user_id)
             .options(selectinload(User.orcid_profile))
-            .with_for_update()
+            # Serialize submissions without blocking on foreign-key KEY SHARE
+            # locks held by a running pipeline's uncommitted publication inserts.
+            .with_for_update(key_share=True)
         )
         user = (await self._session.execute(stmt)).scalar_one_or_none()
         if user is None:
@@ -539,10 +554,12 @@ class HarvestService:
         self, user: User, tags: Iterable[NormalizedTag]
     ) -> int:
         """Upsert canonical tags and attach them to the user."""
+        tags = list(tags)
         labels = [t.canonical_label.strip() for t in tags if t.canonical_label.strip()]
         if not labels:
             return 0
 
+        await lock_expertise_labels(self._session, labels)
         existing_stmt = select(ExpertiseTag).where(
             func.lower(ExpertiseTag.canonical_label).in_([label.lower() for label in labels])
         ).order_by(ExpertiseTag.created_at, ExpertiseTag.id)
@@ -613,9 +630,6 @@ class HarvestService:
         """Save input without expensive NLP; batch updates consume pending rows."""
         from app.services.sync_queue import ensure_user_sync_inactive
 
-        # Use the same user lock as create_job: submission must not race a save
-        # and let a worker mark old content as completion of a newer abstract.
-        await self._session.execute(select(User.id).where(User.id == user_id).with_for_update())
         await ensure_user_sync_inactive(self._session, user_id)
         publication = (await self._session.execute(
             select(Publication).where(Publication.id == publication_id)

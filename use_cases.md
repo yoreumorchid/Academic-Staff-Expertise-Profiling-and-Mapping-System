@@ -51,6 +51,7 @@
 | **Exception Flow \- Email Not Found** | **@Step 3** If the entered email address is not found in the database, System shall display an error message stating "Email address not recognized" and prevents the reset process. |
 | **Exception Flow \- Password Mismatch** | **@Step 8** If the new password and confirmation password do not match, System shall prompt Actor to re-enter the passwords to ensure consistency.  |
 | **Exception Flow \- Expired Token** | **@Step 6** If Actor clicks the link after the time limit has expired, System shall inform Actor that the link is no longer valid and prompts them to request a new one.  |
+| **Exception Flow \- Reset Email Failure** | **@Step 5** Temporary SMTP/network failures are retried as defined in UC-5. If dispatch ultimately fails, the API returns HTTP 503 with a retryable user action instead of `reset_email_sent`, persists the failed notification log, and revokes this request's token. The form displays the error and permits another request. |
 
 ### **UC-5 send notification email**
 
@@ -59,11 +60,11 @@
 | **Actor(s)** | None |
 | **Triggering Event** | A system event occurs that requires user notification (e.g., UC-2 account approval/rejection or UC-4 password reset request).  |
 | **Pre-condition** | A system trigger has been activated by a related functional module.   The target user has a valid institutional email address stored in the database.  |
-| **Post-condition** | An automated email is successfully dispatched to the user's institutional inbox.  |
+| **Post-condition** | The mail server accepts the notification for delivery. Acceptance does not establish inbox receipt. |
 | **Flow of Events** | System identifies a trigger event from a related module (e.g., account activation or password reset).  System retrieves the corresponding email template based on the event type.   System fetches the recipient's institutional email address and full name from the database.   System populates the email template with specific dynamic data (e.g., approval status or a secure reset link).   System dispatches the notification email via the system mail server. |
 | **Alternative Flow- Registration Outcome Notification**  | **@Step 1** If triggered by UC-2, System shall generate a notification specifying whether the registration was "Approved" or "Rejected". |
 | **Alternative Flow \- Password Recovery Notification**  | **@Step 1** If triggered by UC-4, System shall generate a notification containing a unique, time-sensitive token link for secure password updates**.** |
-| **Exception Flow \- Email Delivery Failure** | **@Step 5** If the mail server returns a delivery error, System shall log the failure and schedule a retry attempt after a predefined interval.  |
+| **Exception Flow \- Email Delivery Failure** | **@Step 5** The existing asynchronous SMTP dispatch retries temporary 4xx responses, network disconnections and timeouts after a fixed one-second interval, up to two retries (three attempts total). Each entire attempt has a five-second deadline. Permanent 5xx, invalid configuration and unsupported TLS errors stop without retry. One notification log stores final delivery state, retry count and sanitized failure type/code. These bounded retries run within the original request; process-restart recovery and deferred email jobs are not implemented. Registration approval/rejection remains effective even if its notification ultimately fails; password-reset failure follows UC-4's HTTP 503 flow. |
 
 ### **UC-6 access role-based dashboard**
 
@@ -153,8 +154,15 @@
 | **Post-condition** | The Expertise Knowledge Database is updated with the most recent publication records and AI-generated expertise tags.  |
 | **Flow of Events** | Actor accesses the synchronization interface. Actor selects the option to manually trigger an expertise data update.  System identifies the target profile(s) for synchronization based on Actor’s selection or portfolio permissions.  System initiates a connection to the ORCID and OpenAlex APIs to check for new publication metadata.  System triggers the automated profiling pipeline (UC-8) to harvest DOIs and reconstruct abstracts.  System processes only nonempty pending abstracts through NLP and LLM modules; successfully processed unchanged abstracts are skipped, including those completed by Update AI. Each required batch must succeed, and capped runs report remaining pending abstracts.  System updates the Expertise Knowledge Database and notifies Actor of the successful synchronization.  |
 | **Alternative Flow \- Automated Quarterly Sync**  | **@Step 1** System automatically triggers the synchronization process every three months without manual intervention to ensure institutional data remains current.  |
+| **Alternative Flow \- Lost Delivery or Worker Crash** | Celery Beat scans recoverable jobs every minute after a two-minute dispatch grace period. Lost queued deliveries are republished with the original job ID. A running job is requeued only when its PostgreSQL execution lock is available; a live worker is never replaced based on elapsed time. Up to two crash restarts and two transient-provider retries are persisted per job. Further crashes produce a visible failed result and release the profile for a new submission. Broker failure during recovery keeps the job queued for a later scan. Recovery resumes when PostgreSQL, Redis, Beat and a worker are available; a live hung process requires operator intervention. |
 | **Exception Flow \- No New Data Identified**  | **@Step 4** If the external databases indicate that no new publications have been added since the last synchronization:  System terminates the harvesting process.  System informs Actor that the expertise profile is already up to date.  |
 | **Exception Flow \- API Connection Failure**  | **@Step 4** Retryable provider failures retain the same queued job during up to two Celery retries (30/60-second backoff), keeping profile edits and duplicate submissions blocked. HTTP failures other than 408, 429 or 5xx are terminal. Exhausted retries or failure to publish a retry persist a failed result for the Actor; a later manual retry creates a new job. Successful no-new-data checks are terminal successes. |
+
+#### Concurrent writes across UC-8, UC-9, UC-11 and UC-12
+
+Manual additions and AI-generated shared tags lock the complete normalized label set in a consistent order before lookup/creation. Concurrent users reuse the same canonical tag (including case variants) while retaining separate profile links. Existing tag spelling, metadata and embeddings are preserved. Locks last until commit or rollback; different labels do not share a lock.
+
+Tag refinements and text/upload abstract saves hold the same per-user PostgreSQL NO KEY UPDATE lock as sync submission from the active-job check through save/rollback. If editing acquires the lock first, submission waits for the saved input; if submission acquires it first, editing returns HTTP 409 with the active job ID. Queued/running jobs block edits; succeeded/no-new-data/failed jobs allow them. A running worker's uncommitted foreign-key inserts do not delay this conflict response.
 
 ### **UC-13 input course/grant specifications**
 

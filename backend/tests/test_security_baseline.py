@@ -87,8 +87,9 @@ def test_new_reset_token_is_stored_only_as_a_hash(
         def __init__(self, session: object) -> None:
             pass
 
-        async def notify_password_reset(self, recipient: object, token: str) -> None:
+        async def notify_password_reset(self, recipient: object, token: str) -> SimpleNamespace:
             delivered_tokens.append(token)
+            return SimpleNamespace(delivered=True)
 
     monkeypatch.setattr(auth, "get_settings", _settings)
     monkeypatch.setattr(auth, "generate_reset_token", lambda: raw_token)
