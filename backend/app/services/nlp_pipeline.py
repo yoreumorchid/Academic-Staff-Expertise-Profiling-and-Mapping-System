@@ -24,6 +24,7 @@ from collections import Counter
 from typing import List, Tuple
 
 from app.core.config import get_settings
+from app.services.model_loading import model_source
 
 logger = logging.getLogger(__name__)
 
@@ -69,8 +70,11 @@ def _load_pipeline():
 
         settings = get_settings()
         logger.info("Loading SciBERT tokenizer/model %s", settings.scibert_model)
-        tokenizer = AutoTokenizer.from_pretrained(settings.scibert_model)
-        model = AutoModel.from_pretrained(settings.scibert_model)
+        source = model_source(settings.scibert_model, local_only=settings.nlp_models_local_only)
+        tokenizer = AutoTokenizer.from_pretrained(source,
+            local_files_only=settings.nlp_models_local_only)
+        model = AutoModel.from_pretrained(source,
+            local_files_only=settings.nlp_models_local_only)
         model.eval()
         _pipeline_instance = (tokenizer, model)
         return _pipeline_instance

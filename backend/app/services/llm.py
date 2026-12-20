@@ -34,8 +34,18 @@ def get_chat_llm() -> ChatOpenAI:
         "api_key": settings.llm_api_key,
         "temperature": settings.llm_temperature,
     }
+    if (settings.llm_model == "gpt-6.2-sol" or
+            settings.llm_model == "gpt-6-luna" and getattr(settings, "nlp_llm_thinking", "provider_default") != "off"):
+        # Luna rejects custom sampling temperature when reasoning is enabled.
+        # Omit it; individual NLP calls still pass their explicit effort level.
+        kwargs.pop("temperature")
     # Only forward base_url when explicitly configured so that the
     # default code path keeps targeting the official OpenAI endpoint.
     if settings.llm_api_base:
         kwargs["base_url"] = settings.llm_api_base
+    if settings.llm_provider.lower() == "gemini":
+        effort = settings.nlp_llm_thinking
+        if effort in {"minimal", "low", "high"}:
+            # Apply the selected effort to every consumer of the shared client.
+            kwargs["reasoning_effort"] = effort
     return ChatOpenAI(**kwargs)

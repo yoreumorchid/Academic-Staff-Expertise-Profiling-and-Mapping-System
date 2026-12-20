@@ -60,7 +60,7 @@ def test_one_tag_retains_all_papers_in_both_views_and_metadata(flow):
     assert len(rows) == 3
     for row in rows:
         assert row.abstract_fingerprint == tag_evidence.abstract_fingerprint(ABSTRACT)
-        assert row.processing_metadata["pipeline_version"] == llm_normalize.PUBLICATION_NLP_VERSION
+        assert row.processing_metadata["pipeline_version"] == llm_normalize.publication_pipeline_version()
         assert row.processing_metadata["llm_model"]
         assert row.source_phrases == ["machine learning"]
         assert row.excerpts[0] in ABSTRACT
@@ -73,9 +73,7 @@ def test_real_normalizer_never_attaches_a_batch_tag_to_unrelated_papers(flow, mo
     flow.extraction.side_effect = lambda abstract, **_: [("cryptography" if abstract == second else "machine learning", 0.9)]
     output = {"publications": [dict(publication_id=str(flow.ids[index]), tags=[dict(
         canonical_label=f"{'ML' if index == 0 else 'Cryptography'} {flow.user_id}",
-        source_phrases=["machine learning" if index == 0 else "cryptography"],
-        evidence_excerpt=ABSTRACT[:90] if index == 0 else second[:90], confidence=0.9,
-    )]) for index in (0, 1)]}
+        source_phrase_ids=["C01"], evidence_id="E01")]) for index in (0, 1)]}
     monkeypatch.setattr(llm_normalize, "get_chat_llm", lambda: SimpleNamespace(
         ainvoke=AsyncMock(return_value=SimpleNamespace(content=json.dumps(output)))))
     monkeypatch.setattr(harvest, "normalize_publication_batch", llm_normalize.normalize_publication_batch)

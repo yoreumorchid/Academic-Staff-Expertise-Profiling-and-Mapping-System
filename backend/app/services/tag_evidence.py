@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from hashlib import sha256
 from uuid import UUID
 
-from sqlalchemy import and_, delete, func, select, update
+from sqlalchemy import and_, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -13,7 +13,7 @@ from app.db.models import (
     ExpertiseTag, Publication, PublicationAbstract, PublicationTagEvidence, UserExpertiseTag,
 )
 from app.schemas import ExpertiseTagOut, PublicationTagOut, TagPublicationOut
-from app.services.llm_normalize import PUBLICATION_NLP_VERSION, PublicationNLPResult
+from app.services.llm_normalize import PublicationNLPResult, publication_pipeline_version, publication_processing_config
 
 
 def abstract_fingerprint(text: str) -> str:
@@ -22,7 +22,7 @@ def abstract_fingerprint(text: str) -> str:
 
 def nlp_is_current(abstract: PublicationAbstract | None) -> bool:
     return bool(abstract and abstract.nlp_processed_at
-                and abstract.nlp_pipeline_version == PUBLICATION_NLP_VERSION)
+                and abstract.nlp_pipeline_version == publication_pipeline_version())
 
 
 @dataclass
@@ -86,12 +86,14 @@ async def replace_publication_evidence(
     by_label = {tag.canonical_label.lower(): tag for tag in tags}
     by_id = {paper.id: paper for paper in publications}
     settings = get_settings()
-    metadata = dict(pipeline_version=PUBLICATION_NLP_VERSION,
+    metadata = dict(pipeline_version=publication_pipeline_version(),
                     scibert_model=settings.scibert_model, embedding_model=settings.embedding_model,
                     llm_provider=settings.llm_provider, llm_model=settings.llm_model,
                     temperature=settings.llm_temperature, keyword_top_k=15,
                     abstract_context_chars=4000, normalization_phrase_budget=50)
     for result in results:
+    metadata["llm_batch_concurrency"] = settings.nlp_llm_concurrency
+    metadata["nlp_profile"] = publication_processing_config(settings)
         merged: dict[UUID, PublicationTagEvidence] = {}
         for payload in result.tags:
             tag = by_label[payload.canonical_label.strip().lower()]

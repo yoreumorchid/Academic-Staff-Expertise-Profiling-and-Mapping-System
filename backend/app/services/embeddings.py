@@ -19,6 +19,7 @@ from typing import Iterable, List, Sequence
 import numpy as np
 
 from app.core.config import get_settings
+from app.services.model_loading import model_source
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +42,9 @@ def _load_model():
 
         settings = get_settings()
         logger.info("Loading sentence-transformer model %s", settings.embedding_model)
-        _model_instance = SentenceTransformer(settings.embedding_model)
+        _model_instance = SentenceTransformer(model_source(settings.embedding_model,
+            local_only=settings.nlp_models_local_only),
+            local_files_only=settings.nlp_models_local_only)
         return _model_instance
 
 

@@ -29,7 +29,7 @@ def payload(papers):
 def invoke(monkeypatch, papers, output):
     call = AsyncMock(return_value=SimpleNamespace(content=output))
     monkeypatch.setattr(nlp, "get_chat_llm", lambda: SimpleNamespace(ainvoke=call))
-    return asyncio.run(nlp.normalize_publication_batch(papers)), call
+    return asyncio.run(nlp.normalize_publication_batch(papers, protocol="standard", request_options={})), call
 
 
 def test_each_paper_keeps_its_own_phrases_and_quotes(monkeypatch):

@@ -16,7 +16,10 @@ completed.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
+from contextlib import contextmanager
+from time import perf_counter
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 from uuid import UUID
@@ -40,18 +43,31 @@ from app.db.models import (
     UserExpertiseTag,
     UserTagDismissal,
 )
-from app.services.embeddings import embed_text, embed_texts
+from app.services.embeddings import embed_texts
+from app.services.embeddings import embed_texts as embed_abstract_texts
 from app.services.expertise_tags import lock_expertise_labels
 from app.services.external_apis import OpenAlexClient, OrcidClient
 from app.services.llm_normalize import (
     PUBLICATION_NLP_VERSION, NormalizedTag, PublicationNLPInput, PublicationNLPResult,
-    normalize_keywords, normalize_publication_batch,
+    normalize_keywords, normalize_publication_batch, publication_batches, publication_pipeline_version,
 )
 from app.services.nlp_pipeline import extract_keywords
 from app.services.tag_evidence import replace_publication_evidence
 from app.services.sync_recovery import DISPATCH_GRACE, MAX_EXTERNAL_RETRIES, locked_sync_session
 
 logger = logging.getLogger(__name__)
+
+
+@contextmanager
+def _timed_stage(job_id: UUID, stage: str, items: int = 0):
+    started = perf_counter()
+    succeeded = False
+    try:
+        yield
+        succeeded = True
+    finally:
+        logger.info("sync_stage job_id=%s stage=%s seconds=%.3f items=%d succeeded=%s",
+                    job_id, stage, perf_counter() - started, items, succeeded)
 
 
 # ---------------------------------------------------------------------------
@@ -180,7 +196,8 @@ class HarvestService:
 
         _user_id_str = str(job.user_id)
         try:
-            user = await self._load_user(job.user_id)
+            with _timed_stage(job.id, "load_profile"):
+                user = await self._load_user(job.user_id)
             if not job.nlp_only and user.orcid_profile is None:
                 raise NotFoundError("This user does not have an ORCID identifier configured.")
             if job.nlp_only:
@@ -189,9 +206,10 @@ class HarvestService:
                 )
                 publications_added, no_new_data = 0, processed == 0
             else:
-                publications_added, tags_added, no_new_data = await self._harvest(
-                    user, user.orcid_profile, job.id
-                )
+                with _timed_stage(job.id, "harvest_total"):
+                    publications_added, tags_added, no_new_data = await self._harvest(
+                        user, user.orcid_profile, job.id
+                    )
             await self._set_progress(job.id, "finalizing")
             job.publications_added = publications_added
             job.tags_added = tags_added
@@ -203,7 +221,8 @@ class HarvestService:
             if not job.nlp_only:
                 user.orcid_profile.last_sync_at = job.finished_at
             # Results, completion markers and terminal status are one transaction.
-            await self._session.commit()
+            with _timed_stage(job.id, "commit_results"):
+                await self._session.commit()
         except ExternalServiceError as exc:
             await self._session.rollback()
             job = await self._session.get(SyncJob, job_id)
@@ -295,6 +314,7 @@ class HarvestService:
         self, user: User, orcid: OrcidProfile, job_id: UUID
     ) -> Tuple[int, int, bool]:
         """Execute the UC-8 pipeline; returns (pub_added, tag_added, no_new)."""
+        fetch_started = perf_counter()
         # Step 1: Resolve OpenAlex author ID from ORCID (cached after first sync).
         if not orcid.openalex_author_id:
             author_id = await self._openalex.fetch_author_by_orcid(orcid.orcid_id)
@@ -357,6 +377,9 @@ class HarvestService:
                     )
                     payloads[doi_key] = {}
 
+        logger.info("sync_stage job_id=%s stage=fetch_publications seconds=%.3f items=%d succeeded=True",
+                    job_id, perf_counter() - fetch_started, len(payloads))
+        persistence_started = perf_counter()
         existing_dois = {_normalize_doi(p.doi) for p in user.publications}
         new_items = {
             doi: payload for doi, payload in payloads.items()
@@ -412,6 +435,8 @@ class HarvestService:
 
         await self._session.flush()
 
+        logger.info("sync_stage job_id=%s stage=persist_publications seconds=%.3f items=%d succeeded=True",
+                    job_id, perf_counter() - persistence_started, publications_added)
         processed, tags_added = await self._process_pending_abstracts(user, job_id)
         return publications_added, tags_added, publications_added == 0 and processed == 0
 
@@ -427,7 +452,7 @@ class HarvestService:
             .where(Publication.user_id == user.id)
             .where(or_(PublicationAbstract.nlp_processed_at.is_(None),
                        PublicationAbstract.nlp_pipeline_version.is_(None),
-                       PublicationAbstract.nlp_pipeline_version != PUBLICATION_NLP_VERSION))
+                       PublicationAbstract.nlp_pipeline_version != publication_pipeline_version()))
             .where(func.length(func.trim(PublicationAbstract.abstract_text)) > 0)
         )
         publications = (await self._session.execute(
@@ -437,23 +462,28 @@ class HarvestService:
         )).scalars().all()
         if publications:
             await self._set_progress(job_id, "processing_abstracts")
-            for publication in publications:
-                publication.embedding = await embed_text(publication.abstract.abstract_text)
-                if not publication.embedding:
-                    raise ExternalServiceError("Publication embedding generation returned no vector.")
+            with _timed_stage(job_id, "abstract_embeddings", len(publications)):
+                vectors = await embed_abstract_texts([p.abstract.abstract_text for p in publications])
+                if len(vectors) != len(publications) or any(not vector for vector in vectors):
+                    raise ExternalServiceError("Publication embedding generation returned incomplete vectors.")
+                for publication, vector in zip(publications, vectors):
+                    publication.embedding = vector
             await self._set_progress(job_id, "extracting_keywords")
-            inputs = await self._extract_publication_candidates(publications)
+            with _timed_stage(job_id, "keyword_extraction", len(publications)):
+                inputs = await self._extract_publication_candidates(publications)
             normalized = [PublicationNLPResult(publication_id=p.publication_id, tags=[])
                           for p in inputs if not p.phrases]
             if any(p.phrases for p in inputs):
                 await self._set_progress(job_id, "normalizing_tags")
-                normalized.extend(await self._normalize_publications(inputs))
+                with _timed_stage(job_id, "llm_normalization", len(publications)):
+                    normalized.extend(await self._normalize_publications(inputs))
             await self._set_progress(job_id, "saving_results")
-            tags_added = await self._persist_tags(user, [tag for p in normalized for tag in p.tags])
-            await replace_publication_evidence(self._session, user.id, publications, normalized)
+            with _timed_stage(job_id, "save_tags_and_evidence", len(publications)):
+                tags_added = await self._persist_tags(user, [tag for p in normalized for tag in p.tags])
+                await replace_publication_evidence(self._session, user.id, publications, normalized)
             for publication in publications:
                 publication.abstract.nlp_processed_at = datetime.now(timezone.utc)
-                publication.abstract.nlp_pipeline_version = PUBLICATION_NLP_VERSION
+                publication.abstract.nlp_pipeline_version = publication_pipeline_version()
             await self._session.flush()
         else:
             tags_added = 0
@@ -465,7 +495,7 @@ class HarvestService:
             .where(Publication.user_id == user.id)
             .where(or_(PublicationAbstract.nlp_processed_at.is_(None),
                        PublicationAbstract.nlp_pipeline_version.is_(None),
-                       PublicationAbstract.nlp_pipeline_version != PUBLICATION_NLP_VERSION))
+                       PublicationAbstract.nlp_pipeline_version != publication_pipeline_version()))
             .where(func.length(func.trim(PublicationAbstract.abstract_text)) > 0)
         )
         job = await self._session.get(SyncJob, job_id)
@@ -489,20 +519,25 @@ class HarvestService:
     async def _normalize_publications(
         self, papers: List[PublicationNLPInput],
     ) -> List[PublicationNLPResult]:
-        """Pack whole papers up to the existing 50-candidate call budget."""
+        """Pack whole papers and overlap a bounded wave of independent calls."""
+        from app.core.config import get_settings
+
         results = []
-        batch = []
-        count = 0
-        for paper in papers:
-            if not paper.phrases:
-                continue
-            if batch and count + len(paper.phrases) > 50:
-                results.extend(await normalize_publication_batch(batch))
-                batch, count = [], 0
-            batch.append(paper)
-            count += len(paper.phrases)
-        if batch:
-            results.extend(await normalize_publication_batch(batch))
+        batches = publication_batches(papers)
+        concurrency = get_settings().nlp_llm_concurrency
+        for offset in range(0, len(batches), concurrency):
+            # Finish the current wave before surfacing a failure: no background
+            # calls survive a rollback, and later waves are never started after
+            # an error. Preserve input ordering and the original exception type.
+            wave = await asyncio.gather(*[
+                normalize_publication_batch(group)
+                for group in batches[offset:offset + concurrency]
+            ], return_exceptions=True)
+            for value in wave:
+                if isinstance(value, BaseException):
+                    raise value
+            for value in wave:
+                results.extend(value)
         return results
 
     async def _normalize_in_batches(

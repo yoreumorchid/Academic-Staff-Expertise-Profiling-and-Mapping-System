@@ -130,8 +130,11 @@ def flow(sessions, monkeypatch):
     embedding = AsyncMock(return_value=[1.0, 0.0])
     extraction = AsyncMock(return_value=[("machine learning", 0.9)])
     normalization = AsyncMock(return_value=[NormalizedTag(
-        canonical_label=f"Machine Learning {user_id.hex}", confidence=0.9)])
-    monkeypatch.setattr(harvest, "embed_text", embedding)
+        canonical_label=f"Machine Learning {user_id.hex}")])
+    async def embed_batch(values):
+        return [await embedding(value) for value in values]
+    abstract_embedding_batches = AsyncMock(side_effect=embed_batch)
+    monkeypatch.setattr(harvest, "embed_abstract_texts", abstract_embedding_batches)
     monkeypatch.setattr(harvest, "embed_texts", AsyncMock(side_effect=lambda labels: [[1.0, 0.0] for _ in labels]))
     monkeypatch.setattr(harvest, "extract_keywords", extraction)
     monkeypatch.setattr(harvest, "normalize_keywords", normalization)
@@ -178,6 +181,7 @@ def flow(sessions, monkeypatch):
             work=work, job=job, publications=publications, embedding=embedding,
             extraction=extraction, normalization=normalization, fetch=fetch, publish=publish,
             real_publish=real_publish,
+            abstract_embedding_batches=abstract_embedding_batches,
         )
 
 
@@ -513,7 +517,7 @@ def test_intermediate_progress_is_queryable_before_results_commit(flow, monkeypa
         observe("saving_results")
         return [[1.0, 0.0] for _ in labels]
 
-    monkeypatch.setattr(harvest, "embed_text", embed)
+    flow.embedding.side_effect = embed
     monkeypatch.setattr(harvest, "extract_keywords", extract)
     flow.normalization.side_effect = normalize
     monkeypatch.setattr(harvest, "embed_texts", label_vectors)
@@ -571,6 +575,46 @@ def test_permanent_provider_failure_is_terminal_without_retry(flow):
     flow.embedding.reset_mock()
     flow.work(job_id)  # Failed terminal jobs require a new job, not redelivery.
     flow.embedding.assert_not_awaited()
+
+
+def test_invalid_publication_evidence_fails_without_repeating_paid_work(flow):
+    from app.services.llm_normalize import PublicationEvidenceError
+
+    assert flow.save().status_code == 200
+    flow.normalization.side_effect = PublicationEvidenceError(
+        "LLM returned invalid publication evidence. The update was not saved.",
+        details={"validation_stage": "source_phrases"})
+    job_id = flow.start()
+    with pytest.raises(PublicationEvidenceError):
+        flow.work(job_id, retries=0)
+    assert flow.job(job_id)["status"] == "failed"
+    assert not next(p for p in flow.publications() if p["id"] == str(flow.ids[0]))["nlp_processed"]
+    flow.normalization.assert_awaited_once()
+
+
+def test_opt_in_profile_change_marks_pending_and_concurrency_keeps_completion(flow, monkeypatch):
+    from app.core.config import get_settings
+    from app.services.llm_normalize import publication_pipeline_version
+
+    assert flow.save().status_code == 200
+    first = flow.start()
+    flow.work(first)
+    assert flow.job(first)["status"] == "succeeded"
+    assert next(p for p in flow.publications() if p["id"] == str(flow.ids[0]))["nlp_processed"]
+    cfg = get_settings()
+    old_version = publication_pipeline_version()
+    monkeypatch.setattr(cfg, "nlp_evidence_protocol", "indexed")
+    monkeypatch.setattr(cfg, "nlp_llm_thinking", "low")
+    monkeypatch.setattr(cfg, "nlp_llm_json_output", True)
+    monkeypatch.setattr(cfg, "llm_provider", "deepseek")
+    assert publication_pipeline_version() != old_version
+    assert not next(p for p in flow.publications() if p["id"] == str(flow.ids[0]))["nlp_processed"]
+    second = flow.start()
+    flow.work(second)
+    assert flow.job(second)["abstracts_processed"] == 1
+    assert flow.job(second)["abstracts_pending"] == 0
+    monkeypatch.setattr(cfg, "nlp_llm_concurrency", 8)
+    assert next(p for p in flow.publications() if p["id"] == str(flow.ids[0]))["nlp_processed"]
 
 
 def test_legacy_embeddings_and_user_tags_do_not_prove_abstract_completion(flow):

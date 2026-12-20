@@ -7,7 +7,7 @@ single validated configuration object (Pydantic v2 ``BaseSettings``).
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import List
+from typing import List, Literal
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -64,15 +64,16 @@ class Settings(BaseSettings):
     # OpenAI-compatible client so the same code path can target official
     # OpenAI, DeepSeek, Azure-compatible gateways, or local llama.cpp
     # servers without code changes.
-    llm_provider: str = "openai"
+    llm_provider: str = "gemini"
     llm_api_key: str | None = None
-    llm_api_base: str | None = None
-    llm_model: str = "gpt-4o-mini"
+    llm_api_base: str | None = "https://generativelanguage.googleapis.com/v1beta/openai/"
+    llm_model: str = "gemini-3.8-flash"
     llm_temperature: float = 0.1
 
     # NLP models
     scibert_model: str = "allenai/scibert_scivocab_uncased"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    nlp_models_local_only: bool = False
     document_chunk_max_tokens: int = Field(default=220, ge=64)
     document_chunk_overlap_tokens: int = Field(default=25, ge=0)
     mapping_document_max_source_tokens: int = Field(default=4500, gt=0)
@@ -82,6 +83,12 @@ class Settings(BaseSettings):
     peer_document_max_files: int = Field(default=8, gt=0)
     peer_document_max_total_bytes: int = Field(default=25 * 1024 * 1024, gt=0)
     embedding_batch_size: int = Field(default=32, gt=0)
+    # Selected 30-paper evaluation profile. This limit applies per sync job.
+    nlp_llm_concurrency: int = Field(default=8, ge=1, le=12)
+    # Gemini also uses this effort for shared explanation/mapping calls.
+    nlp_llm_thinking: Literal["provider_default", "off", "minimal", "low", "high"] = "low"
+    nlp_llm_json_output: bool = True
+    nlp_evidence_protocol: Literal["standard", "indexed"] = "indexed"
     global_benchmark_daily_limit: int = Field(default=5, gt=0)
     global_benchmark_daily_timezone: str = "Asia/Kuala_Lumpur"
 

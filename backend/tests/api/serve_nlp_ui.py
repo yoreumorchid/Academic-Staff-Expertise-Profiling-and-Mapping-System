@@ -57,7 +57,7 @@ def main():
                                        details={"status_code": 401})
         return flow.normalization.return_value
 
-    patches.setattr(harvest, "embed_text", embedding)
+    flow.embedding.side_effect = embedding
     flow.normalization.side_effect = normalize
     user = dict(id=str(flow.user_id), full_name="Synthetic NLP UI", email="nlp-ui@example.invalid",
                 role="academic_staff", status="active", department="Test Department",
