@@ -42,12 +42,23 @@ def test_one_tag_retains_all_papers_in_both_views_and_metadata(flow):
         parent_label="Computer Vision", domain="Artificial Intelligence")]
     for index in range(3):
         assert flow.save(index).status_code == 200
+    async def set_publication_metadata():
+        async with flow.sessions() as session:
+            paper = await session.get(Publication, flow.ids[0])
+            paper.venue = "Synthetic Journal"
+            paper.openalex_id = "W2884670852"
+            await session.commit()
+    asyncio.run(set_publication_metadata())
     flow.work(flow.start())
     tags = expertise(flow)
     assert len(tags) == 1 and len(tags[0]["publications"]) == 3
     assert tags[0]["tag"]["parent_label"] == "Computer Vision"
     assert tags[0]["tag"]["domain"] == "Artificial Intelligence"
+    for source in tags[0]["publications"]:
+        assert source["venue"] == ("Synthetic Journal" if source["id"] == str(flow.ids[0]) else None)
+        assert source["openalex_id"] == ("W2884670852" if source["id"] == str(flow.ids[0]) else None)
     for paper in flow.publications():
+        assert paper["openalex_id"] == ("W2884670852" if paper["id"] == str(flow.ids[0]) else None)
         assert len(paper["tags"]) == 1
         assert paper["tags"][0]["tag"]["id"] == tags[0]["tag"]["id"]
         assert paper["tags"][0]["is_current"] is True
@@ -147,7 +158,7 @@ def test_validated_and_custom_tags_survive_loss_of_all_publication_support(flow)
     retained = expertise(flow)
     assert len(retained) == 2
     assert all(tag["validated"] and not tag["publications"] for tag in retained)
-    assert {tag["source"] for tag in retained} == {"user_validated", "user_added"}
+    assert {tag["source"] for tag in retained} == {"ai", "user_added"}
 
 
 def test_removed_tag_is_not_reintroduced_and_explicit_custom_add_restores_it(flow):

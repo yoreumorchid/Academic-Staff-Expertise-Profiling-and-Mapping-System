@@ -11,6 +11,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { PublicationDetails } from "../components/PublicationDetails";
 import { api, extractApiError } from "../api/client";
 import { submitSync } from "../api/sync";
 import { useAuthStore } from "../store/auth";
@@ -379,7 +380,7 @@ function TagSummaryRow({ tag }: { tag: UserExpertiseTag }) {
           <span className="font-semibold">Domain:</span> {tag.tag.domain}
         </span>}
         {tag.validated && (
-          <span className="font-signature text-status-green">Validated</span>
+          <span className="font-signature text-status-green">Confirmed</span>
         )}
       </div>
     </li>
@@ -390,27 +391,7 @@ function PublicationRow({ publication }: { publication: Publication }) {
   return (
     <li className="py-4">
       <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <div className="text-body font-signature leading-relaxed text-text-primary">
-            {publication.title ?? publication.doi}
-          </div>
-          <dl className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-small text-text-tertiary">
-            <div className="inline-flex gap-1.5">
-              <dt>Venue</dt>
-              <dd className="text-text-secondary">
-                {publication.venue ?? "Not available"}
-              </dd>
-            </div>
-            {publication.publication_year && (
-              <div className="inline-flex gap-1.5">
-                <dt>Year</dt>
-                <dd className="text-text-secondary">
-                  {publication.publication_year}
-                </dd>
-              </div>
-            )}
-          </dl>
-        </div>
+        <PublicationDetails publication={publication} />
         {publication.abstract_missing && (
           <span className="shrink-0 text-small font-signature text-status-amber">
             Abstract missing

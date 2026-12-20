@@ -3,7 +3,7 @@
  *
  * The user chooses any subset of expertise tags, publications and
  * background records; alternatively the `use_defaults` toggle delegates
- * the selection to the backend (top-confidence tags + most-recent items).
+ * the selection to the backend (confirmed tags, then alphabetical labels + most-recent items).
  */
 import { useEffect, useMemo, useState } from "react";
 import { api, extractApiError } from "../api/client";
@@ -16,6 +16,7 @@ import type {
   StaffProfileDetail,
 } from "../types";
 import { Banner, EmptyState } from "./Profile";
+import { PublicationDetails } from "../components/PublicationDetails";
 
 export function ExportSnapshotPage() {
   const { user } = useAuthStore();
@@ -203,27 +204,7 @@ export function ExportSnapshotPage() {
                         toggle(selectedPubs, p.id, setSelectedPubs)
                       }
                     />
-                    <div className="min-w-0">
-                      <div className="text-body font-signature leading-relaxed text-text-primary">
-                        {p.title ?? p.doi}
-                      </div>
-                      <dl className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-small text-text-tertiary">
-                        <div className="inline-flex gap-1.5">
-                          <dt>Venue</dt>
-                          <dd className="text-text-secondary">
-                            {p.venue ?? "Not available"}
-                          </dd>
-                        </div>
-                        {p.publication_year && (
-                          <div className="inline-flex gap-1.5">
-                            <dt>Year</dt>
-                            <dd className="text-text-secondary">
-                              {p.publication_year}
-                            </dd>
-                          </div>
-                        )}
-                      </dl>
-                    </div>
+                    <PublicationDetails publication={p} />
                   </label>
                 </li>
               );

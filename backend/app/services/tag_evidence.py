@@ -60,6 +60,7 @@ async def load_tag_evidence(
         ))
         result.tags.setdefault(tag.id, []).append(TagPublicationOut(
             id=publication.id, doi=publication.doi, title=publication.title,
+            venue=publication.venue, openalex_id=publication.openalex_id,
             publication_year=publication.publication_year, **common,
         ))
     return result
@@ -91,9 +92,9 @@ async def replace_publication_evidence(
                     llm_provider=settings.llm_provider, llm_model=settings.llm_model,
                     temperature=settings.llm_temperature, keyword_top_k=15,
                     abstract_context_chars=4000, normalization_phrase_budget=50)
-    for result in results:
     metadata["llm_batch_concurrency"] = settings.nlp_llm_concurrency
     metadata["nlp_profile"] = publication_processing_config(settings)
+    for result in results:
         merged: dict[UUID, PublicationTagEvidence] = {}
         for payload in result.tags:
             tag = by_label[payload.canonical_label.strip().lower()]

@@ -15,6 +15,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { PublicationDetails } from "../components/PublicationDetails";
 import { api, extractApiError } from "../api/client";
 import { submitSync } from "../api/sync";
 import type {
@@ -465,13 +466,7 @@ export function StaffDirectoryPage() {
                 <ul className="divide-y divide-border-secondary">
                   {openProfile.publications.slice(0, 10).map((p) => (
                     <li key={p.id} className="py-2">
-                      <div className="text-body text-text-primary">
-                        {p.title ?? p.doi}
-                      </div>
-                      <div className="text-caption text-text-tertiary">
-                        {p.venue ?? "Venue n/a"}
-                        {p.publication_year && `   ${p.publication_year}`}
-                      </div>
+                      <PublicationDetails publication={p} />
                     </li>
                   ))}
                 </ul>
@@ -592,7 +587,7 @@ function ExpertiseOverview({ expertise }: { expertise: UserExpertiseTag[] }) {
             </div>
             {item.validated && (
               <span className="rounded-full border border-status-green/30 bg-white px-2 py-1 text-label font-signature text-status-emerald">
-                Validated
+                Confirmed
               </span>
             )}
           </li>
@@ -612,7 +607,7 @@ function ExpertiseOverview({ expertise }: { expertise: UserExpertiseTag[] }) {
                 <span>{item.tag.canonical_label}</span>
                 {item.validated && (
                   <span className="shrink-0 text-label font-signature text-status-emerald">
-                    Validated
+                    Confirmed
                   </span>
                 )}
               </li>

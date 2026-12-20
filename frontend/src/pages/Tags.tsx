@@ -115,7 +115,7 @@ export function TagRefinementPage() {
       await api.post("/profile/expertise/refine", payload);
 
       const parts: string[] = [];
-      if (validatedCount > 0) parts.push(`${validatedCount} tag(s) validated`);
+      if (validatedCount > 0) parts.push(`${validatedCount} tag(s) confirmed`);
       if (removedCount > 0) parts.push(`${removedCount} tag(s) removed`);
       if (addedCount > 0) parts.push(`${addedCount} label(s) added`);
       setInfo(parts.join("   "));
@@ -144,7 +144,7 @@ export function TagRefinementPage() {
           Expertise Tags
         </h2>
         {tags.length === 0 ? (
-          <EmptyState text="No tags yet. Run a sync from Profile Overview." />
+          <EmptyState text="Sync publications from My Profile to generate expertise tags." />
         ) : (
           <ul className="divide-y divide-border-secondary">
             {tags.map((t) => {
@@ -163,33 +163,26 @@ export function TagRefinementPage() {
                   <div className="min-w-0 flex-1">
                     <div className="break-words">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-body text-text-primary">
+                        <span className="text-body text-text-primary capitalize">
                           {t.tag.canonical_label}
                         </span>
-                        {alreadyValidated && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-green-200 bg-green-100 px-2 py-0.5 text-caption font-semibold text-green-800">
-                            <span aria-hidden="true">✓</span> Validated
-                          </span>
-                        )}
-                        {newlyValidated && !alreadyValidated && (
-                          <span className="pill border-status-amber/50 text-status-amber">
-                            Pending
-                          </span>
+                        {newlyValidated && !alreadyValidated && !removing && (
+                          <span className="inline-flex h-6 items-center rounded-full border border-status-amber/50 px-2 text-caption font-semibold leading-none text-status-amber">Pending save</span>
                         )}
                       </div>
                       <dl className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption">
-                        <div className="inline-flex items-center gap-1">
-                          <dt className="text-text-tertiary">Domain</dt>
-                          <dd className="text-text-secondary">
-                            {t.tag.domain ?? "Unclassified"}
+                        {t.tag.domain?.trim() && <div className="inline-flex items-center gap-1">
+                          <dt className="font-semibold text-text-secondary">Domain</dt>
+                          <dd className="text-text-secondary capitalize">
+                            {t.tag.domain}
                           </dd>
-                        </div>
+                        </div>}
                         <div className="inline-flex items-center gap-1">
                           <dt className="font-semibold text-text-secondary">Origin</dt>
                           <dd className="text-text-secondary">{{ ai: "System-generated", user_validated: "System-generated", user_added: "Staff-added", user: "Staff-added" }[t.source] ?? t.source.replaceAll("_", " ")}</dd>
                         </div>
                       </dl>
-                      {t.tag.parent_label && <p className="mt-1 text-caption text-text-tertiary">Category: {t.tag.parent_label}</p>}
+                      {t.tag.parent_label && <p className="mt-1 text-caption text-text-secondary"><span className="font-semibold">Category:</span> <span className="capitalize">{t.tag.parent_label}</span></p>}
                       <TagPublicationSources sources={t.publications} />
                       {!t.publications.length && t.source !== "user_added" && t.source !== "user" && (
                         <p className="mt-2 text-caption text-text-tertiary">No recorded publication sources.</p>
@@ -207,7 +200,11 @@ export function TagRefinementPage() {
                       </button>
                     ) : (
                       <>
-                        {!alreadyValidated && (
+                        {alreadyValidated ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-green-200 bg-green-100 px-2 py-0.5 text-caption font-semibold text-green-800">
+                            <span aria-hidden="true">✓</span> Confirmed
+                          </span>
+                        ) : (
                           <button
                             type="button"
                             className={
@@ -217,7 +214,7 @@ export function TagRefinementPage() {
                             }
                             onClick={() => toggleValidate(t.tag.id)}
                           >
-                            {newlyValidated ? "Cancel" : "Validate"}
+                            {newlyValidated ? "Undo" : "Confirm"}
                           </button>
                         )}
                         <button
@@ -239,11 +236,8 @@ export function TagRefinementPage() {
 
       <section className="card">
         <h2 className="mb-4 text-heading-3 font-announce text-text-primary">
-          Add Custom Labels
+          Add Your Own Expertises
         </h2>
-        <p className="mb-3 text-caption text-text-tertiary">
-          Add expertise labels that weren't surfaced by the AI pipeline.
-        </p>
         {addLabels.length > 0 && (
           <div className="mb-3 flex flex-wrap gap-2">
             {addLabels.map((label) => (
@@ -251,7 +245,7 @@ export function TagRefinementPage() {
                 key={label}
                 className="pill border-brand-green/50 text-text-primary"
               >
-                {label}
+                <span className="capitalize">{label}</span>
                 <button
                   type="button"
                   className="ml-2 text-text-tertiary hover:text-text-primary"
@@ -289,7 +283,7 @@ export function TagRefinementPage() {
               Pending changes:{" "}
               {validateIds.size > 0 && (
                 <span className="text-brand-green">
-                  {validateIds.size} validation(s)
+                  {validateIds.size} confirmation(s)
                 </span>
               )}
               {validateIds.size > 0 && removeIds.size > 0 && "   "}

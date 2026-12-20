@@ -338,6 +338,8 @@ class TagPublicationOut(BaseModel):
     id: UUID
     doi: str
     title: Optional[str]
+    venue: Optional[str] = None
+    openalex_id: Optional[str] = None
     publication_year: Optional[int]
     source_phrases: List[str]
     excerpts: List[str]
@@ -606,6 +608,7 @@ class StaffSearchQuery(BaseModel):
 class PublicationOut(_ORM):
     id: UUID
     doi: str
+    openalex_id: Optional[str] = None
     title: Optional[str]
     venue: Optional[str]
     publication_year: Optional[int]

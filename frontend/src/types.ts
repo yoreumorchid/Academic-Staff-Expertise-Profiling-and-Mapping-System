@@ -54,6 +54,8 @@ export interface TagPublication {
   id: string;
   doi: string;
   title: string | null;
+  venue: string | null;
+  openalex_id: string | null;
   publication_year: number | null;
   source_phrases: string[];
   excerpts: string[];
@@ -118,6 +120,7 @@ export interface AcademicBackgroundInput {
 export interface Publication {
   id: string;
   doi: string;
+  openalex_id: string | null;
   title: string | null;
   venue: string | null;
   publication_year: number | null;

@@ -10,6 +10,7 @@ def publication_to_out(publication: Publication, tags: list[PublicationTagOut] |
     return PublicationOut(
         id=publication.id,
         doi=publication.doi,
+        openalex_id=publication.openalex_id,
         title=publication.title,
         venue=publication.venue,
         publication_year=publication.publication_year,

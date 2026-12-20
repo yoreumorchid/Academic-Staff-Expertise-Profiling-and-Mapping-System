@@ -77,7 +77,6 @@ async def refine_expertise(
         )
         for link in (await session.execute(stmt)).scalars().all():
             link.validated = True
-            link.source = "user_validated"
 
     added_labels = [label.strip() for label in payload.add_labels if label.strip()]
     if added_labels:
