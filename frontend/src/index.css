@@ -31,14 +31,16 @@ body {
   .btn-primary {
     @apply inline-flex items-center justify-center rounded-comfy bg-brand-green
            px-4 py-2 text-body font-signature text-white transition-colors
-           hover:bg-brand-green-hover focus:outline-none focus:shadow-focus;
+           hover:bg-brand-green-hover focus:outline-none focus:shadow-focus
+           disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-ghost {
     @apply inline-flex items-center justify-center rounded-comfy
            bg-white px-4 py-2 text-body font-signature text-text-secondary
            border border-border-primary transition-colors
            hover:bg-bg-surface hover:text-text-primary
-           focus:outline-none focus:shadow-focus;
+           focus:outline-none focus:shadow-focus
+           disabled:cursor-not-allowed disabled:opacity-50;
   }
   .card {
     @apply rounded-card border border-border-secondary bg-white p-6
@@ -70,9 +72,15 @@ body {
 }
 
 /* UAT: headings and controls use word-initial capitals; prose/data retain casing. */
-h1, h2, h3, h4, h5, h6, thead th, .label, button, nav a, dt, summary { text-transform: capitalize; }
-thead th { background: #e9eef0; color: #202c36; font-size: 0.875rem; font-weight: 700; letter-spacing: normal; }
+h1, h2, h3, h4, h5, h6, thead th, .label, nav a, dt, summary { text-transform: capitalize; }
+thead th { background: #e9eef0; color: #202c36; font-size: 0.875rem; font-weight: 700 !important; letter-spacing: normal; }
 thead { text-transform: none; }
+thead th { vertical-align: middle; }
+tbody td { font-variant-numeric: tabular-nums; }
+select.input option { background: white; color: #202c36; font: inherit; }
+.publication-title { font-family: inherit; font-size: 1.125rem; font-weight: 600; line-height: 1.5; text-transform: none; }
+dt { font-weight: 600; }
+.section-heading { margin-bottom: 0.75rem; font-size: 1.125rem; font-weight: 700; line-height: 1.5; color: #202c36; }
 
 /* Field labels share the same hierarchy on mapping and other forms. */
 .label { color: #202c36; font-size: 0.875rem; font-weight: 600; }

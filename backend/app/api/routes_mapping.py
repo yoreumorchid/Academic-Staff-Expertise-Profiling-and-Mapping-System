@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from typing import List, Optional
 import asyncio
+import re
+from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile, status
@@ -227,13 +229,18 @@ async def export_report(
     if report is None:
         raise NotFoundError("No report found for this specification. Run a match first.")
 
-    pdf_bytes = await render_mapping_report_pdf(report)
-    safe_name = report.spec.title[:30].replace('"', '').replace("'", "")
+    user_ids = [entry.user_id for entry in report.entries]
+    staff_names = dict((await session.execute(
+        select(User.id, User.full_name).where(User.id.in_(user_ids))
+    )).all()) if user_ids else {}
+    pdf_bytes = await render_mapping_report_pdf(report, staff_names)
+    safe_name = re.sub(r'[<>:"/\\|?*\x00-\x1f\x7f]', "-", report.spec.title).strip(" .")[:80] or "specification"
+    filename = f"{report.spec.spec_type.value}-mapping-{safe_name}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'attachment; filename="match_report_{safe_name}.pdf"'
+            "Content-Disposition": f"attachment; filename=\"{report.spec.spec_type.value}-mapping-report.pdf\"; filename*=UTF-8''{quote(filename, safe='')}"
         },
     )
 

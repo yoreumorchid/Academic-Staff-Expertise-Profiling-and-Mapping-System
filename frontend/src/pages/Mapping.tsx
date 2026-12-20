@@ -121,7 +121,7 @@ function MappingWorkspace({
       return;
     }
     if (draftFile.size > 10 * 1024 * 1024) {
-      setFieldErrors({ file: "The file must not exceed 10 MiB." });
+      setFieldErrors({ file: "The file must not exceed 10 MB." });
       return;
     }
     setFileBusy(true);
@@ -225,7 +225,7 @@ function MappingWorkspace({
 
         <div className="border-t border-border-secondary pt-3">
           <label htmlFor="specification-file" className="label">Specification Document</label>
-          <p className="text-caption text-text-tertiary">PDF / DOCX, up to 10 MiB</p>
+          <p className="text-caption text-text-tertiary">PDF / DOCX, up to 10 MB</p>
           <div className="mt-2">
             <input
               id="specification-file"
@@ -289,7 +289,8 @@ function MappingWorkspace({
                             const url = URL.createObjectURL(blob);
                             const a = document.createElement("a");
                             a.href = url;
-                            a.download = `match_report_${s.title.slice(0, 20)}.pdf`;
+                            const safeTitle = s.title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-").trim().slice(0, 80) || "specification";
+                            a.download = `${specType}-mapping-${safeTitle}.pdf`;
                             document.body.appendChild(a);
                             a.click();
                             document.body.removeChild(a);
@@ -379,7 +380,7 @@ function MappingWorkspace({
               <div className="space-y-6">
                 {/* Section 1: Spec Title */}
                 <div>
-                  <div className="text-caption capitalize tracking-wide text-text-quaternary mb-1">
+                  <div className="section-heading">
                     Specification Title
                   </div>
                   <h3 className="text-heading-3 font-announce text-text-primary">
@@ -389,9 +390,9 @@ function MappingWorkspace({
 
                 {/* Section 2: Spec Content */}
                 <div>
-                  <div className="text-caption capitalize tracking-wide text-text-quaternary mb-1">
+                  <h3 className="section-heading">
                     Specification Content
-                  </div>
+                  </h3>
                   <p className="text-small text-text-secondary leading-relaxed whitespace-pre-line max-h-40 overflow-y-auto">
                     {report.spec_text}
                   </p>
@@ -399,9 +400,11 @@ function MappingWorkspace({
 
                 {/* Section 3: Match Results */}
                 <div>
-                  <div className="text-caption capitalize tracking-wide text-text-quaternary mb-2">
-                    Match Results
+                  <div className="mb-3 flex items-center gap-2">
+                    <h3 className="section-heading !mb-0">Match Results</h3>
+                    <InfoTip label="Match score definitions">Higher scores (0–1) mean closer alignment, not probability. Content Match: best expertise-tag cosine similarity. Expertise Connection: one-hop spreading activation through shared tags. Overall Match: 70% Content Match + 30% Expertise Connection.</InfoTip>
                   </div>
+                  <div className="overflow-x-auto">
                   <table className="min-w-full divide-y divide-border-secondary text-small">
                     <thead className="text-caption capitalize tracking-wide text-text-quaternary">
                       <tr>
@@ -420,7 +423,7 @@ function MappingWorkspace({
                           <tr key={e.user_id}>
                             <td className="px-2 py-2 text-text-secondary">{e.rank}</td>
                             <td className="px-2 py-2 text-text-primary">
-                              {staff?.full_name ?? e.user_id.slice(0, 8)}
+                              {staff?.full_name ?? "Staff name unavailable"}
                             </td>
                             <td className="px-2 py-2 text-text-tertiary">
                               {staff?.department ?? "—"}
@@ -432,21 +435,24 @@ function MappingWorkspace({
                               {e.spreading_score.toFixed(3)}
                             </td>
                             <td className="px-2 py-2 text-right text-text-primary">
-                              {e.combined_score.toFixed(3)}
+                              <div className="flex items-center justify-end gap-2">
+                                <span aria-hidden="true" className="h-2 w-16 overflow-hidden rounded-full bg-bg-secondary"><span className="block h-full rounded-full bg-brand-green" style={{ width: `${Math.max(0, Math.min(1, e.combined_score)) * 100}%` }} /></span>
+                                <span className="font-semibold tabular-nums">{e.combined_score.toFixed(3)}</span>
+                              </div>
                             </td>
                           </tr>
                         );
                       })}
                     </tbody>
                   </table>
-                  <InfoTip label="Match score definitions">Content Match weights tag similarity by confidence. Expertise Connection uses shared expertise links. Overall Match combines them at 70% and 30% to rank staff.</InfoTip>
+                  </div>
                 </div>
 
                 {/* Section 4: AI Analysis */}
                 <div>
-                  <div className="text-caption capitalize tracking-wide text-text-quaternary mb-2">
+                  <h3 className="section-heading">
                     AI Analysis
-                  </div>
+                  </h3>
                   {report.summary ? (
                     <p className="text-body leading-relaxed text-text-secondary whitespace-pre-line">
                       {report.summary}
