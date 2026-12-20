@@ -1,5 +1,9 @@
 # Staff expertise review pilot
 
+**Historical v0.1. New collection follows [combined v0.2](STAFF_REVIEW_V2.md):
+eight candidates, two per department, one form, maximum 12-tag subset and the
+current publication-evidence pipeline. Do not pool instrument versions.**
+
 Protocol v0.1, 2026-11-14. Supports UAT-01, NLP-01 and METHOD-01; participant
 feedback and formal test-set evaluation remain pending.
 
@@ -109,7 +113,7 @@ The original keyless cursor request failed on page two. A focused SYNC-01 fix
 now uses supported basic paging with 100 results per page, preserving the
 1,000-work default cap. Eight paging tests passed; the live P07 follow-up
 retrieved 233 works. This resolves retrieval for the pilot, not worker recovery
-or concurrency acceptance. See [follow-up evidence](reports/staff_review_followup_20261114.md).
+or concurrency acceptance. See [follow-up evidence](../reports/history/staff_review_followup_20261114.md).
 
 ## Timing before optimization
 

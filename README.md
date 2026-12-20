@@ -23,7 +23,7 @@ measurement justifies it.
 > QA, sync-recovery, restore-drill, security, and load evidence is completed.
 
 **Next work:** pilot staff expertise accuracy and acceptance review under
-[the fresh-data protocol](backend/evaluation/STAFF_REVIEW_PROTOCOL.md), then
+[the fresh-data protocol](backend/evaluation/guides/STAFF_REVIEW_PROTOCOL.md), then
 collect responses. LIT-01, METHOD-01 and DESIGN-01 are documented; continue UI and validation work alongside recruitment.
 The initial REVIEW-01 mapping below must be updated as evidence arrives.
 
@@ -119,7 +119,7 @@ injection framework is not currently justified.
 
 ## UAT Status Placement Follow-up - 2026-11-22
 
-Validated badges now appear beside the expertise tag name; the action column
+Confirmed status now replaces the confirmation button in the action column; the action column
 contains only available actions. Removed the information buttons beside Total
 Staff, Total Expertise Tags and Top Expertise Areas as requested. Counting rules
 are unchanged and remain documented below.
@@ -128,7 +128,7 @@ are unchanged and remain documented below.
 
 Dashboard now displays Total Staff and Total Expertise Tags using the existing
 internal-overview response. Staff counts active academic staff including dual-role
-staff; tags count distinct validated/threshold-qualified canonical labels across
+staff; tags count distinct retained canonical labels across
 the whole cohort, not only the top 12 chart rows. Info tips state both definitions.
 The staff table heading has 20px separation from its header row. View-switch
 buttons and validated badges use smaller typography/padding; publication titles
@@ -155,7 +155,7 @@ Implemented and checked in the existing authenticated Chrome tab:
   is larger, the brand is green, and dual-role controls read My Academic Profile
   and Faculty Administration. Profile check time/result occupy separate lines
   inside the Personal Information card, keeping the page heading compact.
-- Validated tags use a green check badge. Publications can be filtered by All
+- Confirmed tags use a green check badge. Publications can be filtered by All
   Publications, Missing Abstract or Abstract Available; current live results are
   38 total, 8 missing and 30 available.
 - Dashboard chart and staff-by-department table are separate cards.
@@ -244,7 +244,7 @@ Export options form a compact, vertically centered toolbar. View By controls are
 larger. Publications missing abstracts appear first, retaining the API's year
 ordering within each group. Publication/tag introductions are short capability
 summaries in small muted text; duplicate tag validation markers and redundant
-background/account instructions are removed. Sources display AI/Custom/Staff Validated.
+background/account instructions are removed. Origin displays System-generated/Staff-added; confirmation is a separate state.
 
 Dashboard now groups by canonical_label, not parent_label. This exposes specific
 capabilities such as Software Testing separately from Requirements Engineering,
@@ -282,7 +282,7 @@ feedback and Usability Evaluation. Formal human acceptance remains open.
 - [ ] Similar explanatory copy remains in Publications (page and supplement
   dialog), Account Settings and Export selection sections. Decide which copy to
   remove or relocate to contextual information tips.
-- [ ] Staff profile confidence percentages and numbered expertise lists: decide
+- [x] Removed staff profile confidence percentages (2026-12-13); numbered expertise lists: decide
   whether these imply an unsupported rank/accuracy interpretation; consider
   neutral lists or contextual definitions.
 - [ ] Peer-upload and CSV-import multi-file/row errors: review whether a compact
@@ -329,6 +329,51 @@ Status meanings:
 
 ## Synchronization and Concurrency: Implemented Decisions
 
+**2026-12-03 performance diagnosis:** a real isolated 30-abstract serial replay
+spent 707.464 of 751.849 seconds in remote LLM normalization (94.1%); database
+tag/evidence saving took 0.329 seconds. The original 569.218-second job had no
+per-stage timing, so its exact historical breakdown cannot be reconstructed.
+Normalization now overlaps at most two independent batches per job
+(`NLP_LLM_CONCURRENCY=2`, set 1 for serial), batches abstract embeddings, and logs
+stage/token timings. A paired six-paper live probe reduced LLM wall time from
+82.523 to 47.823 seconds; this is not a faculty-wide throughput guarantee.
+39 focused tests passed. See [measurements, limits and reset receipt](backend/evaluation/reports/history/nlp_performance_20261203.md).
+
+Single-user follow-up compares explicit Thinking modes, native JSON output,
+evidence-reference protocols, a SciBERT-free ablation and bounded concurrency
+using frozen private samples. These are isolated experiments; production model,
+prompt, concurrency defaults and profile data are not switched by the runner.
+Invalid publication evidence is now a terminal validation failure rather than
+automatically repeating paid work as a transient outage. See
+[operator and human-annotation steps](backend/evaluation/NLP_PERFORMANCE_WORKFLOW.md).
+The [single-user selection report](backend/evaluation/reports/history/nlp_optimization_20261203.md)
+records real DeepSeek/Gemini 6/30/100-paper measurements, dated cost estimates,
+AI-assisted draft review and the remaining independent human-evaluation gate.
+
+**2026-12-13 update:** current engineering comparisons include GPT-6.2 Sol,
+Gemini 3.8 Flash and DeepSeek V4 Pro, with low-effort configurations prioritized
+for the main 100-publication comparison. Higher Thinking remains a separate
+reference, not a reason to reject a provider's low setting. The real API/Celery
+sync chain runs in owned temporary databases; independent human accuracy is still
+pending. Nine configurations now have three-round exact/semantic P/R/F1 against
+27 frozen existing development references (141 labels; annotator provenance
+unverified). These are reference agreement, not independent human accuracy.
+The user reduced the active timing workload to 30 papers from one author;
+earlier 100-paper results remain separate. Start with the [simplified evaluation entry](backend/evaluation/README.md)
+and [current results](backend/evaluation/reports/nlp_optimization_20261213.md).
+
+**Selected application profile (2026-12-13):** Gemini 3.8 Flash, low Thinking,
+eight concurrent NLP batches, native JSON and indexed publication evidence.
+Local `backend/.env`, application defaults and Docker configuration now use
+this profile. Shared explanation calls also use Gemini low. Restart API/worker
+processes after changing environment settings. Historical evaluation results
+retain their original providers; switching does not delete existing tags.
+
+The explicitly authorized local reset removed staff tags, publications/abstracts
+and Recent Profile Updates after backups. Accounts/ORCID bindings remain; the
+application database was kept empty during isolated profiling. No all-staff
+rebuild or stress test has been started.
+
 The old synchronous-request design is no longer current.
 
 **2026-12-02 NLP correction:** abstract saving no longer performs NLP inside an
@@ -343,7 +388,7 @@ Earlier incremental-update verification: **56 focused automated cases passed**, 
 PostgreSQL and isolated Redis/Celery delivery; frontend production build and
 `alembic check` passed. Browser interaction remains unverified because the
 computer-use safety check could not establish the current Windows browser URL.
-See the [scenario-by-scenario results](backend/evaluation/reports/nlp_update_20261202.md).
+See the [scenario-by-scenario results](backend/evaluation/reports/history/nlp_update_20261202.md).
 
 **Publication traceability:** production NLP now retains paper identities through
 whole-paper normalization batches and validates returned IDs, source phrases and
@@ -353,13 +398,31 @@ unsupported previously evidenced unvalidated AI links. Publications and Tag
 Refinement share the same owner-scoped source records. Migration `0c6f38e2a941`
 preserves old records; old pipeline versions need one bounded evidence catch-up.
 
+Tag review labels source phrases **Supporting keywords (SciBERT):**, on the same
+row as their chips, and labels quotations **Supporting abstract excerpts:**.
+Several keywords may support one normalized tag; one paper may support several
+tags. Domain is optional and omitted when absent. Internal evidence freshness is
+not repeated on every chip/card, and the per-paper Processed/Pending field is
+removed. Use **Generate Expertise Tags** or ordinary synchronization to process
+pending abstracts; the existing job dialog reports actual progress and results.
+Confirm only stages personal validation until **Save changes**; its Pending save
+indicator appears beside the tag name. Tag and keyword capitalization is a
+display choice; stored evidence and abstract quotes retain their original text.
+All on-screen publication lists share title and Venue/Year styling. Source
+publications and Publications & Abstracts titles link to OpenAlex using their
+stored work IDs; missing/invalid IDs leave plain titles. Supplement and Edit
+Abstract accept pasted text only in the UI. Manual labels and confirmed links
+survive generation; removed labels are remembered. Remove/Add refines personal
+expertise and does not reassign paper evidence. See the complete lifecycle in
+[UC-11 and the review lifecycle](use_cases.md#current-nlp-to-staff-review-lifecycle).
+
 Current verification: **103 backend cases and 6 React rendering cases passed**,
 including actual isolated Redis/Celery success/failure delivery, source isolation,
 stale/replaced evidence and review protection. Frontend build and Alembic check
 passed. The browser automation host remains unavailable; browser interaction and
 live accuracy improvement are not claimed. The evaluation script distinguishes
 the current prompt from legacy normalization for later controlled comparison.
-See [traceability verification](backend/evaluation/reports/tag_evidence_20261202.md).
+See [traceability verification](backend/evaluation/reports/history/tag_evidence_20261202.md).
 
 - FastAPI creates and commits a `SyncJob`, then publishes only its ID to Celery.
 - Redis is the durable broker; PostgreSQL stores user-visible job state.
@@ -415,7 +478,7 @@ See [traceability verification](backend/evaluation/reports/tag_evidence_20261202
 ### External APIs and NLP
 
 - `LLM_API_KEY`, `LLM_API_BASE`, and `LLM_MODEL` are provider-neutral names.
-  The application may use DeepSeek or another OpenAI-compatible provider without
+  The application uses Gemini through its OpenAI-compatible endpoint without
   coupling configuration to `OPENAI_API_KEY`.
 - DeepSeek is not accepted merely because it currently works. Provider choice
   must be supported by a controlled comparison on the same data, prompts, and
@@ -442,6 +505,15 @@ See [traceability verification](backend/evaluation/reports/tag_evidence_20261202
 
 ### Internal Benchmark Representation
 
+**2026-12-13:** LLM confidence is removed from prompts, response contracts,
+persistence, UI, matching, clustering and export selection. Content Match is
+best-tag cosine similarity; the 70/30 Content Match / Expertise Connection
+combination stays. Current clustering uses equal tag weights. Historical saved
+reports and tuning results retain their original values; generate new reports
+for the revised method. Current sensitivity tooling no longer sweeps confidence
+thresholds. Existing independent model-quality evaluation remains separate.
+
+
 Before BENCH-01, UC-15/16 clustered individual rows from the global
 `ExpertiseTag` table, which described the vocabulary rather than institutional
 capacity. Current Global coverage uses BENCH-01; UC-16 no longer uses embeddings.
@@ -449,26 +521,16 @@ The Global pipeline constructs one
 vector per eligible staff profile and clusters those staff vectors. An eligible
 profile belongs to an active academic staff member or an
 active dual-role administrator and contains at least one usable tag link. For a
-staff member `u`, let `E_u` contain links whose tag has a finite, non-zero
-embedding and which are either staff-validated or have AI confidence at least
-`tau`. Let `e_i` be the L2-normalized embedding for tag `i`. The link weight is:
+staff member `u`, let `E_u` contain retained links whose tag has a finite,
+non-zero embedding in the cohort's common embedding dimension. Each link has
+equal weight, regardless of generation origin or staff confirmation:
 
 ```text
-w_ui = 1                         if the link is staff-validated
-       clamp(confidence_ui,0,1) otherwise
-```
-
-The staff profile vector is the normalized weighted mean:
-
-```text
-raw_profile_u = sum(i in E_u, w_ui * e_i) / sum(i in E_u, w_ui)
+raw_profile_u = sum(i in E_u, normalize(e_i)) / |E_u|
 profile_u     = raw_profile_u / ||raw_profile_u||_2
 ```
 
-Validation therefore has full weight while a retained unvalidated AI tag can
-contribute only in proportion to its confidence. A user-added tag is already
-stored as validated with confidence `1.0`. Links below `tau`, missing or invalid
-embeddings, zero-weight links, and profiles left with no usable vector are
+Missing or invalid embeddings and profiles left with no usable vector are
 excluded. The run must report insufficient internal data instead of inventing
 centroids when fewer than three usable staff profiles or fewer than two distinct
 profile vectors remain.
@@ -483,9 +545,9 @@ Each cluster is labelled with its highest aggregate-weight member tags, with
 alphabetical tie-breaking, instead of treating an arbitrary global tag as the
 cluster identity.
 
-`tau`, `K_max`, and the K-Means initialization count are small methodological
-parameters rather than hidden magic numbers. The selected defaults are
-`tau = 0.70`, `K_max = 6`, and `n_init = 10`. `evaluation/scripts/` contains a
+`K_max` and the K-Means initialization count are explicit methodological
+parameters. Current defaults are `K_max = 6` and `n_init = 10`; tag self-score
+thresholds were removed on 2026-12-13. `evaluation/scripts/` contains a
 DB-independent BENCH-01 sensitivity script that evaluates candidate settings on
 a deterministic labelled fixture. It records adjusted Rand index (agreement
 with known fixture groups), cosine silhouette, staff coverage, and stability
@@ -500,13 +562,13 @@ three-group and six-group fixtures. The selected setting achieved mean ARI
 permutation stability `1.0000`; increasing `n_init` from 10 to 20 did not change
 the result. The timestamped Markdown and JSON reports under
 `backend/evaluation/reports/internal_expertise_tuning_20261008_033148.*` retain
-all tested settings. These values justify stable prototype defaults only, not
-real-world cluster validity.
+all tested settings. These historical values used the former confidence-weighted method and do not
+validate the current equal-weight method or real-world cluster validity.
 
 Methodological basis:
 
-- A weighted mean preserves each staff member as the unit of analysis while
-  allowing confirmed and uncertain evidence to contribute transparently.
+- An equal-weight mean preserves each staff member as the unit of analysis
+  without letting LLM self-scores determine tag contributions.
 - L2 normalization makes staff profiles comparable by direction and keeps the
   later cosine-distance interpretation consistent with the normalized
   sentence-transformer embeddings.
@@ -675,7 +737,7 @@ encryption at rest, or production readiness.
 - Fresh-data pilot paging issue resolved 2026-11-14: author works now use
   supported basic paging (100/page, existing 1,000-work default cap). Eight
   targeted tests passed and the previously failing profile fetched all 233
-  works in a separate live follow-up. See [follow-up evidence](backend/evaluation/reports/staff_review_followup_20261114.md).
+  works in a separate live follow-up. See [follow-up evidence](backend/evaluation/reports/history/staff_review_followup_20261114.md).
 - Auditability is limited to selected records such as sync jobs and notification
   logs; there is no comprehensive administrator audit trail.
 - Focused tests exist for sync, security, search, uploads, benchmarking and other critical paths. Their presence does not close end-to-end acceptance, real concurrent database submissions, worker recovery or human evaluation.
@@ -693,6 +755,17 @@ This is the execution plan as of **2026-11-14**. Core flows have code; remaining
 FYP work is usability, credible evaluation, deployment/concurrency evidence and
 report/viva preparation. This update is a source/document review, not a new
 runtime acceptance pass.
+
+**2026-12-13 progress:** the engineering provider selection is complete and the
+application configuration now selects Gemini 3.8 Flash low. NLP-02 remains
+partial only for its independent human/held-out evaluation requirements. With
+UAT and human tag review deferred, the next work is a staff/admin workflow pass,
+representative course/grant/Peer examples, sync concurrency/recovery and browsing
+load measurements, deployment verification, and report/demo reconciliation.
+Some older task notes below predate the current code (including sync recovery
+and the available report DOCX); confirm evidence before treating them as missing
+features. Report revisions for this model switch: NLP Implementation, Model
+Selection, Comparative Evaluation and Threats to Validity.
 
 **Start here:** follow the phase table and task details below. Choose one task
 per development session. Recruitment and report drafting can proceed alongside
@@ -720,10 +793,10 @@ and additional pilot gates; the first milestone does not close the whole task.
 | Order | Priority | Task | Status | Deliverable |
 |---|---|---|---|---|
 | 1A | P0 | REVIEW-01 | Partial | Map feedback to tasks, evidence and report sections; initial matrix is below. |
-| 1B | P0 | LIT-01 | Complete | Primary-source system/method comparisons and bounded local research gap in evaluation/RELATED_WORK.md. |
-| 1C | P0 | METHOD-01 | Complete | Actual pipeline, model roles, aggregation and limitations in evaluation/PIPELINE_METHOD.md. |
+| 1B | P0 | LIT-01 | Complete | Primary-source system/method comparisons and bounded local research gap in evaluation/guides/RELATED_WORK.md. |
+| 1C | P0 | METHOD-01 | Complete | Actual pipeline, model roles, aggregation and limitations in evaluation/guides/PIPELINE_METHOD.md. |
 | 1D | P0 | DESIGN-01 | Complete | UC traceability, component/sequence diagrams and proposed workload/targets in docs/DESIGN_TRACEABILITY.md. |
-| 1E, parallel | P0 | UAT-01 | Partial | Fresh-data staff pilot materials; user requests 5-8 FCSIT candidates across departments. Recruitment and management review remain. |
+| 1E, parallel | P0 | UAT-01 | Partial | Combined v0.2 staff review: eight FCSIT candidates, two per department. Recruitment and management review remain. |
 | 2A | P0 | UI-01 | Partial | Clear identity, active view, portfolio and last-successful-update information. |
 | 2B | P0 | UI-02 | Partial | Guided workflows and department composition in the expertise chart. |
 | 2C | P0 | PEER-02 | Pending | Confirm peer input scope and validate overview filtering on representative material. |
@@ -763,7 +836,7 @@ do not authorize email sending, data resets or implementation of every suggestio
 
 | Feedback | Response tasks | Current evidence / closure |
 |---|---|---|
-| Panel 1: no related-work comparison | LIT-01 | Completed 2026-11-14: [system and method comparisons](backend/evaluation/RELATED_WORK.md); report integration awaits report source. |
+| Panel 1: no related-work comparison | LIT-01 | Completed 2026-11-14: [system and method comparisons](backend/evaluation/guides/RELATED_WORK.md); report integration awaits report source. |
 | Panel 1: deployment for a huge audience | DESIGN-01, SYNC-01, DEPLOY-01, PERF-02; PERF-03 if justified | Queue/package exist; measured capacity and recovery remain. |
 | Panel 1: all modules developed using AI | METHOD-01, DESIGN-01 | Ambiguous; distinguish AI-assisted development from runtime AI and clarify if needed. |
 | Panel 1: problem clearly presented | LIT-01, DESIGN-01 | Positive feedback; strengthen comparison/traceability, not a problem rewrite. |
@@ -808,7 +881,7 @@ is a suggested total target, not a requirement for five in each role.
 
 **Status:** Complete 2026-11-14. **Source:** Panel 1. **Report:** Related Work / Research Gap.
 
-Evidence: [Related systems and research methods](backend/evaluation/RELATED_WORK.md)
+Evidence: [Related systems and research methods](backend/evaluation/guides/RELATED_WORK.md)
 compares UMExpert, VIVO, Elements Discovery and a documented Pure deployment,
 then expert-retrieval models, SciBERT, SBERT, SPECTER and SciRepEval. Sources were
 opened and checked; undocumented features are labelled unknown. The local
@@ -829,7 +902,7 @@ invented algorithmic novelty. Documentation-only work; no software tests needed.
 
 #### [x] METHOD-01 - Explain the NLP Pipeline and AI Responsibilities
 
-**Status:** Complete 2026-11-14; [actual pipeline and synthetic walkthrough](backend/evaluation/PIPELINE_METHOD.md). Implementation documentation, not accuracy validation.
+**Status:** Complete 2026-11-14; [actual pipeline and synthetic walkthrough](backend/evaluation/guides/PIPELINE_METHOD.md). Implementation documentation, not accuracy validation.
 **Source:** Panel 2 and supervisor. **Report:** Methodology / NLP / Implementation.
 
 **Acceptance criteria:**
@@ -841,7 +914,7 @@ invented algorithmic novelty. Documentation-only work; no software tests needed.
   truncation/selection and failure/fallback behavior for each stage.
 - Separate extraction, embeddings, LLM text generation, deterministic ranking
   and clustering; explain which outputs each stage can affect.
-- Explain publication-to-staff aggregation, deduplication, confidence and human
+- Explain publication-to-staff aggregation, deduplication, equal weighting and human
   validation, including the limits of inferring expertise from collaborative papers.
 - Walk through one redacted or synthetic input-to-output example.
 - Distinguish AI-assisted coding from runtime AI. Document the student's design,
@@ -870,6 +943,15 @@ invented algorithmic novelty. Documentation-only work; no software tests needed.
 
 #### [ ] UAT-01 - Prepare Feedback Materials and Recruit Participants
 
+**2026-12-14 revision:** new collection follows [combined staff review v0.2](backend/evaluation/guides/STAFF_REVIEW_V2.md).
+Eight candidates, two per department; one form replaces two-contact A/B.
+Use current Gemini publication evidence and a fixed maximum 12-tag review subset.
+Acceptance is not accuracy. Recruitment, wording pilot and human feedback remain
+pending. The seven-person notes below describe the preserved November package.
+All eight new profiles were generated: 221 abstracts, 366 complete tags, 96
+reviewed tags. Private materials: `backend/evaluation/private/2026-12-14/packets/`.
+See the [generation record](backend/evaluation/reports/staff_review_preparation_20261214.md).
+
 **Status:** Partial; fresh-data staff review protocol and collection tooling
 prepared on 2026-11-14. Recruitment, pilot responses and management instruments
 remain outstanding; no outreach has been sent.
@@ -890,7 +972,7 @@ remain outstanding; no outreach has been sent.
   requested. This task record does not authorize an agent to send emails.
 - Keep identifiable invitations/responses private; track follow-ups and permissions.
 
-The [staff review protocol](backend/evaluation/STAFF_REVIEW_PROTOCOL.md) separates
+The [staff review protocol](backend/evaluation/guides/STAFF_REVIEW_PROTOCOL.md) separates
 independent self-description, accuracy judgements, tag acceptance and algorithm
 metrics. Existing ORCID IDs may be reused after source verification; database
 expertise tags and publications are excluded. Generate fresh predictions before
@@ -898,7 +980,7 @@ optimizing runtime, recording stage timings during the same pilot. Identifiable
 materials and raw runs are kept in ignored `backend/evaluation/private/`.
 This preparation does not close UAT-02, NLP-01 or a performance benchmark.
 
-**Current distribution:** seven complete profiles across four departments in
+**Historical distribution (2026-11-14):** seven complete profiles across four departments in
 `backend/evaluation/private/2026-11-14/FCSIT_staff_review_20261114_v2.zip`.
 P01-P06 retain original predictions; P07 uses a separate successful follow-up.
 No participant responses or outreach yet.
@@ -909,7 +991,7 @@ in 34 successful LLM batches. One additional candidate failed at OpenAlex cursor
 pagination and has no generated-tag review. The six successful profiles took
 1,299.5 seconds in total; 90.6% was LLM normalization. These timings exclude
 queue wait, tag embedding and database persistence. See the
-[baseline evidence](backend/evaluation/reports/staff_review_pilot_20261114.md)
+[baseline evidence](backend/evaluation/reports/history/staff_review_pilot_20261114.md)
 and the private `backend/evaluation/private/2026-11-14/packets/START_HERE.html`
 for individual English forms and invitations. Four focused tooling tests passed.
 Human accuracy/acceptance results, outreach and management review remain pending.
@@ -996,22 +1078,25 @@ Minimum NLP protocols, ablation, provider comparison and embedding suitability
 are core FYP evidence, not optional post-FYP publication work. Keep them small
 and reproducible; training or fine-tuning a new model is not required by default.
 
-The [27-paper DeepSeek run](backend/evaluation/reports/llm_comparison_20260621_151231.md)
-records hard F1 0.4862 and soft F1 0.6287. In the
-[5-paper comparison](backend/evaluation/reports/llm_comparison_20260621_151905.md),
-GPT and Gemini calls all failed. These historical results neither prove comparable
-provider quality nor meet the 0.85 soft-F1 target in docs/LLM_EVALUATION.md.
+The [27-paper DeepSeek run](backend/evaluation/reports/history/llm_comparison_20260621_151231.md)
+and [5-paper comparison](backend/evaluation/reports/history/llm_comparison_20260621_151905.md)
+are historical development results using older models and metric definitions;
+GPT/Gemini calls in the latter failed. They do not establish current provider
+quality, and no validated 0.85 soft-F1 acceptance threshold has been established.
+The [current engineering comparison](backend/evaluation/reports/nlp_optimization_20261213.md)
+measures real latency, usage and evidence reliability; independent label accuracy
+remains pending.
 Unmatched staff tags are unconfirmed candidates, not automatically genuine
 discoveries. Correct unsupported conclusions under NLP-02/03 and DOC-01.
 
 
 #### [ ] NLP-01 - Repair and Freeze the Golden-Set Evaluation Protocol
 
-**Status:** Partial; [draft v0.2 protocol](backend/evaluation/GOLD_PROTOCOL.md)
+**Status:** Partial; [draft v0.2 protocol](backend/evaluation/guides/GOLD_PROTOCOL.md)
 and metric-v2 repairs added 2026-11-14. Publication evaluation now uses one-to-one
 semantic matching, document-macro and pooled-micro metrics, and explicit LLM
 failure output. Independent annotation, instruction pilot and held-out freeze
-remain pending; legacy provider evaluation is not yet aligned.
+remain pending; provider metric tooling now shares production evidence checks.
 Verification: `tests/test_tag_evaluation_metrics.py` ? 9 passed.
 **Depends on:** METHOD-01 and pilot annotation, supported by UAT-01 recruitment.
 **Report:** Dataset / Annotation / Evaluation Methodology.
@@ -1048,8 +1133,9 @@ Verification: `tests/test_tag_evaluation_metrics.py` ? 9 passed.
 
 #### [ ] NLP-02 - Compare LLM Providers Fairly
 
-**Status:** Partial; preliminary runs exist but do not support a cross-provider
-quality conclusion. **Depends on:** NLP-01 and successful small API smoke checks.
+**Status:** Partial; controlled comparisons, development-reference P/R/F1 and
+isolated sync runs exist (2026-12-13; current timing scope 30 papers), but independent human labels and a held-out quality
+comparison remain pending. **Depends on:** NLP-01 and successful small API smoke checks.
 **Report:** Model Selection / Comparative Evaluation.
 
 **Acceptance criteria:**
@@ -1186,7 +1272,7 @@ retry creates a new job. Delivery claims use a row lock before committing
 `tests/test_sync_retry.py` and `tests/test_sync_queue.py`: **18 passed**.
 The existing isolated PostgreSQL concurrency check produced one queued job and
 four conflicts from five simultaneous same-user submissions, and five separate
-jobs for five different users. See [focused evidence and remaining gaps](backend/evaluation/reports/sync_retry_20261114.md).
+jobs for five different users. See [focused evidence and remaining gaps](backend/evaluation/reports/history/sync_retry_20261114.md).
 Broker/worker crash recovery, concurrent worker delivery, stale-job recovery,
 and first/repeat-sync end-to-end timings remain unverified; SYNC-01 stays partial.
 Report updates: UC-8/12 exception flows, Concurrency, Operational Recovery,
@@ -1420,12 +1506,12 @@ capacity rather than clustering standalone vocabulary rows.
 **Acceptance criteria:**
 
 - Define and document the per-staff weighted profile-vector formula.
-- Use validated/confident staff-tag links and handle users without embeddings.
+- Use retained staff-tag links equally and handle users without embeddings.
 - Cluster staff vectors with deterministic parameters and meaningful labels.
 - Add focused tests for weighting, empty data, and stable input/vector alignment.
 - Update UC-15/16 descriptions and list the affected FYP methodology section.
 
-**Completed 2026-10-08:** UC-15/16 now construct one L2-normalized weighted
+**Historical implementation (2026-10-08; weighting superseded 2026-12-13):** UC-15/16 constructed one L2-normalized weighted
 vector per active academic or dual-role staff profile from validated tags and
 unvalidated AI tags meeting the evaluated `0.70` confidence threshold. Validated
 links receive weight `1.0`; retained AI links use their confidence. Invalid or

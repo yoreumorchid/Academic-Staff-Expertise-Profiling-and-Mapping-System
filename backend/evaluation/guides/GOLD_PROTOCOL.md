@@ -5,6 +5,23 @@ independent annotation, instruction piloting and the final test freeze remain
 pending. Do not mark NLP-01 complete or call the existing labels an independent
 gold standard. No new model outputs or human judgements were generated here.
 
+2026-12-13 scope note: this remains a draft annotation protocol. Its emphasis on
+specific paper topics must be reconciled with the runtime prompt's CV-style
+research fields and umbrella labels before independent scoring. The current
+engineering model selection does not treat these existing labels, or AI review,
+as independent accuracy evidence. See the [current workflow](../NLP_PERFORMANCE_WORKFLOW.md).
+
+2026-12-13 development scoring update: the existing 27-paper, 141-label
+`datasets/gold_tags.jsonl` reference was frozen before the new predictions.
+Nine configurations each generated three rounds. Canonical exact and one-to-one
+semantic precision/recall/F1 are now computed, with failed papers scored empty.
+This is agreement with existing development labels of unverified annotator
+provenance, not independent human accuracy or a held-out test. Labels were not
+rewritten after viewing predictions. Timing now uses a separate 30-paper,
+single-author ORCID/OpenAlex workload after the user reduced the scope; earlier
+100-paper timings remain historical evidence. Results and limitations are in
+[LLM_EVALUATION.md](../../../docs/LLM_EVALUATION.md).
+
 ## Units and separation
 
 | Question | Unit / reference | Outcome |
@@ -88,9 +105,19 @@ necessary. Do not adjust thresholds until a desired result appears.
 
 The v2 extractor report records the configured embedding model rather than
 incorrectly calling it SciBERT. Historical reports remain unchanged and are not
-directly comparable. `eval_llm.py` still uses the legacy many-to-many scorer and
-success-conditional summaries; **do not use it for a formal provider comparison
-until aligned with v2 and NLP-02's failure and timing protocol**.
+directly comparable. `eval_llm.py` uses one-to-one v2 matching, includes failures,
+and now calls production publication-evidence normalization (one paper per
+request). The private workload comparison tool uses actual production batch
+packing. Neither tool supplies independent human ground truth.
+
+For normalized expertise evaluation, annotate supported academic research areas
+and justified umbrella fields separately from raw keyword/topic extraction.
+Do not score narrow raw keywords against broad expertise labels as if they were
+the same target. The 2026-12-03 optimization packet targets normalized expertise,
+contains abstracts without generated labels, imposes no forced label count, and
+requires explicit completion and annotator identity before scoring. Existing
+backup-derived performance samples are development data, not an untouched test
+set. A fresh, independently annotated held-out set remains required.
 
 ## Final freeze and reporting gate
 

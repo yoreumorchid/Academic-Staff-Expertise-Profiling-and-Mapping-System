@@ -1,7 +1,6 @@
 """ExpertiseInsight evaluation suite.
 
-See ``evaluation/README.md`` for the human-input checklist and the
-end-to-end evaluation methodology. Scripts under ``evaluation/scripts``
-consume the hand-curated artefacts in ``evaluation/datasets`` and emit
-JSON + Markdown summaries into ``evaluation/reports``.
+Start at ``evaluation/README.md`` for current results and reproducible workflows.
+Raw experiment data is private; public reports contain aggregate results.
+Existing datasets are development materials, not independent human ground truth.
 """

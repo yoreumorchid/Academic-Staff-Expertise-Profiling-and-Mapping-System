@@ -1,5 +1,12 @@
 ## 4.3 Use Case Description
 
+Evaluation contract update (2026-12-14): staff review uses the
+[combined v0.2 instrument](backend/evaluation/guides/STAFF_REVIEW_V2.md), eight
+candidates with two per department and a fixed maximum 12-tag subset. It measures
+acceptance and pipeline improvement feedback, not algorithm accuracy or live UI
+usability. The private response file is versioned; application API contracts and
+use-case behavior are unchanged. Historical A/B materials remain separate.
+
 ### **UC-1 register account**
 
 | Description | The system shall allow new users to create a system account by providing personal details, choosing an institutional role, and entering specific identifiers (ORCID or Portfolio). |
@@ -113,11 +120,10 @@
 | **Actor(s)** | ACADEMIC STAFF |
 | **Triggering Event** | Actor identifies a publication record with a "Missing Abstract" status in their profile portal. |
 | **Pre-condition** | Actor is logged into the Expertise Management Portal.  The automated harvesting process has identified one or more publications without accessible abstracts in OpenAlex.  |
-| **Post-condition** | The abstract is saved and shown as AI Pending when changed. After the actor starts Update AI (or ordinary Sync processes it), successful NLP marks the abstract AI Updated and persists any new normalized tags. |
-| **Flow of Events** | Actor navigates to the publication management section of the Expertise Management Portal.  System displays harvested publication records and flags entries missing abstract metadata.  Actor selects a flagged publication to open the supplement interface.  Actor pastes the abstract text into the provided input field.  Actor saves the entry. System validates and stores the abstract without running NLP. Actor may save/edit several abstracts, then selects Update AI to queue pending abstracts through the existing durable SyncJob/Celery workflow. The interface polls progress and reports actual success, no change, deferred count or failure. Identical/whitespace-only edits retain completion; title changes do not trigger NLP. Editing during an active job is rejected.  |
-| **Alternative Flow \- Document Upload** | **@Step 4** Actor chooses to upload a PDF or Word document of the publication instead of pasting text:  System utilizes an extraction module to retrieve text from the uploaded file.  System proceeds to Step 6 of the Main Flow.  |
+| **Post-condition** | The abstract is saved. Changed text becomes pending internally; the page does not display a per-paper Processed/Pending field. After Generate Expertise Tags (or ordinary Sync), the durable job reports the outcome and successful NLP persists normalized tags and evidence. |
+| **Flow of Events** | Actor navigates to the publication management section of the Expertise Management Portal.  System displays synced publication records and flags entries missing abstract metadata.  Actor selects a flagged publication to open the supplement interface.  Actor pastes the abstract text into the provided input field.  Actor saves the entry. System validates and stores the abstract without running NLP. Actor may save/edit several abstracts, then selects Generate Expertise Tags to queue pending abstracts through the existing durable SyncJob/Celery workflow. The interface polls progress and reports actual success, no change, deferred count or failure. Identical/whitespace-only edits retain completion; title changes do not trigger NLP. Editing during an active job is rejected.  |
+| **Alternative Flow \- Edit Abstract** | Actor opens Edit abstract for an available abstract, edits the prefilled text, and saves it through the same text endpoint. Both Supplement abstract and Edit abstract accept pasted text only; the page has no PDF/DOCX upload control. |
 | **Exception Flow \- Insufficient Text Length**  | **@Step 6** If the provided text is too short for meaningful NLP extraction, System shall prompt Actor to provide a more comprehensive abstract to ensure profiling accuracy.  |
-| **Exception Flow \- Invalid Format**  | **@Step 6** If the uploaded document is corrupted or in an unsupported format, System shall display an error message and request a valid file or manual text entry.  |
 
 ### **UC-10 input academic background**
 
@@ -140,8 +146,8 @@
 | **Triggering Event** | Actor navigates to the expertise profile section of the Expertise Management Portal.  |
 | **Pre-condition** | Actor is logged into the Expertise Management Portal.  The automated profiling module (UC-8) has successfully generated a baseline set of expertise tags based on publication metadata.  |
 | **Post-condition** | The validated and refined expertise tags are updated in the Expertise Knowledge Database and are made available for institutional mapping and analytics.  |
-| **Flow of Events** | Actor navigates to the Expertise Profile section.  System retrieves and displays the current set of AI-generated normalized expertise tags from the database.  Actor expands the source publications, phrases and literal excerpts beside each tag to review semantic accuracy and relevance. Paper pages display the same associations as tag chips. Stale evidence is labelled awaiting update; custom tags need no publication source.  Actor selects unnecessary or incorrect tags for removal from the profile.  Actor confirms the validation of the accurate tags.  Actor clicks the Update Profile button to finalize the refinement.  System saves the refined and validated tag set into the Expertise Knowledge Database.  |
-| **Alternative Flow \- Adding Custom Tags**  | **@Step 4** If Actor identifies missing expertise domains that the AI pipeline failed to extract from the available abstracts:   Actor enters a new expertise keyword into the manual input field. System performs a real-time normalization check to suggest existing standardized technical tags.  Actor selects the appropriate tag to add to the profile.  System proceeds to Step 6 of the Main Flow.  |
+| **Flow of Events** | Actor navigates to the Expertise Profile section. System retrieves the current normalized expertise tags. Actor expands Source publications to review Supporting keywords (SciBERT) and Supporting abstract excerpts. Source titles and Publications & Abstracts titles open the corresponding OpenAlex work in a new tab when a valid stored work ID exists; otherwise titles are plain text. Paper pages retain their tag associations without per-tag freshness suffixes. Custom tags need no publication source. Actor stages removal or confirmation, then clicks Save changes. System saves the refined set, retaining at least one tag. |
+| **Alternative Flow \- Adding Custom Tags**  | **@Step 4** If Actor identifies missing expertise domains that the AI pipeline failed to extract from the available abstracts: Actor enters a label and clicks Add to stage it, then Save changes. The backend reuses a case-insensitively matching canonical label or creates a label with an embedding. The staff-added link is confirmed. No real-time suggestions or LLM normalization are implemented for manual additions. |
 | **Exception Flow \- Minimum Tag Requirement**  | **@Step 6** If Actor attempts to save a profile with zero expertise tags:  System identifies that the profile contains no expertise data points. System displays a warning message stating that a profile requires at least one tag for institutional visibility.  System prevents the update and prompts Actor to select or add at least one relevant expertise domain.  |
 
 ### **UC-12 trigger expertise sync**
@@ -152,13 +158,19 @@
 | **Triggering Event** | Actor clicks the manual update trigger or synchronization button within their respective management portal or dashboard.  |
 | **Pre-condition** | Actor is successfully logged into the ExpertiseInsight system.  Target academic staff profiles have valid ORCID IDs associated with their accounts.  |
 | **Post-condition** | The Expertise Knowledge Database is updated with the most recent publication records and AI-generated expertise tags.  |
-| **Flow of Events** | Actor accesses the synchronization interface. Actor selects the option to manually trigger an expertise data update.  System identifies the target profile(s) for synchronization based on Actor’s selection or portfolio permissions.  System initiates a connection to the ORCID and OpenAlex APIs to check for new publication metadata.  System triggers the automated profiling pipeline (UC-8) to harvest DOIs and reconstruct abstracts.  System processes only nonempty pending abstracts through NLP and LLM modules; successfully processed unchanged abstracts are skipped, including those completed by Update AI. Each required batch must succeed, and capped runs report remaining pending abstracts.  System updates the Expertise Knowledge Database and notifies Actor of the successful synchronization.  |
+| **Flow of Events** | Actor accesses the synchronization interface. Actor selects the option to manually trigger an expertise data update.  System identifies the target profile(s) for synchronization based on Actor’s selection or portfolio permissions.  System initiates a connection to the ORCID and OpenAlex APIs to check for new publication metadata.  System triggers the automated profiling pipeline (UC-8) to harvest DOIs and reconstruct abstracts.  System processes only nonempty pending abstracts through NLP and LLM modules; successfully processed unchanged abstracts are skipped, including those completed by Generate Expertise Tags. Each required batch must succeed, and capped runs report remaining pending abstracts.  System updates the Expertise Knowledge Database and notifies Actor of the successful synchronization.  |
 | **Alternative Flow \- Automated Quarterly Sync**  | **@Step 1** System automatically triggers the synchronization process every three months without manual intervention to ensure institutional data remains current.  |
 | **Alternative Flow \- Lost Delivery or Worker Crash** | Celery Beat scans recoverable jobs every minute after a two-minute dispatch grace period. Lost queued deliveries are republished with the original job ID. A running job is requeued only when its PostgreSQL execution lock is available; a live worker is never replaced based on elapsed time. Up to two crash restarts and two transient-provider retries are persisted per job. Further crashes produce a visible failed result and release the profile for a new submission. Broker failure during recovery keeps the job queued for a later scan. Recovery resumes when PostgreSQL, Redis, Beat and a worker are available; a live hung process requires operator intervention. |
 | **Exception Flow \- No New Data Identified**  | **@Step 4** If the external databases indicate that no new publications have been added since the last synchronization:  System terminates the harvesting process.  System informs Actor that the expertise profile is already up to date.  |
 | **Exception Flow \- API Connection Failure**  | **@Step 4** Retryable provider failures retain the same queued job during up to two Celery retries (30/60-second backoff), keeping profile edits and duplicate submissions blocked. HTTP failures other than 408, 429 or 5xx are terminal. Exhausted retries or failure to publish a retry persist a failed result for the Actor; a later manual retry creates a new job. Successful no-new-data checks are terminal successes. |
 
 #### Concurrent writes across UC-8, UC-9, UC-11 and UC-12
+
+2026-12-03 clarification: invalid LLM JSON or publication evidence is a terminal
+NLP failure, preserving the pending abstract and rolling back the job's results.
+It is not automatically retried as a transient connection failure. The user may
+start a new job after correcting the cause. Thinking/JSON/reference-ID experiments
+are isolated evaluation workflows and do not change current production defaults.
 
 Manual additions and AI-generated shared tags lock the complete normalized label set in a consistent order before lookup/creation. Concurrent users reuse the same canonical tag (including case variants) while retaining separate profile links. Existing tag spelling, metadata and embeddings are preserved. Locks last until commit or rollback; different labels do not share a lock.
 
@@ -195,9 +207,9 @@ Tag refinements and text/upload abstract saves hold the same per-user PostgreSQL
 | :---- | :---- |
 | **Actor(s)** | FACULTY MANAGER, HEAD OF DEPARTMENT, DEPUTY DEAN (UG/PG) |
 | **Triggering Event** | Actor selects the global benchmarking option within the Gap Analytics module of the Strategic Dashboard.  |
-| **Pre-condition** | Actor is logged into the system with an authorized administrative portfolio. Internal faculty expertise centroids have been established by constructing one normalized, confidence-weighted vector per eligible active staff profile from validated or sufficiently confident expertise-tag links, then applying deterministic K-Means clustering. Connection to the OpenAlex REST API is available. |
+| **Pre-condition** | Actor is logged into the system with an authorized administrative portfolio. Internal faculty expertise centroids have been established by constructing one normalized vector per eligible active staff profile from equally weighted retained expertise-tag links, then applying deterministic K-Means clustering. Connection to the OpenAlex REST API is available. |
 | **Post-condition** | Actor views an interactive current-topic coverage comparison in a full report page with OpenAlex topic provenance, research-output counts, nearest internal clusters, raw semantic distances, and directly visible method details. The five most recent global reports remain available from the benchmarking page. |
-| **Flow of Events** | Actor accesses the Gap Analytics module. System constructs one weighted expertise vector per eligible staff member so each clustering observation represents institutional capacity rather than a standalone vocabulary tag. Actor initiates the global topic coverage analysis. System keeps Actor on the benchmarking page, displays an explicit processing state, disables both benchmark actions, rejects a concurrent global or peer run, and limits the faculty to five completed global runs per local calendar day by default. System resolves the official OpenAlex Computer Science field and its subfields. For each subfield, System selects the two primary topics with the highest current count of articles, reviews, books, and book chapters. System embeds each topic name and description using the configured embedding model and calculates `1 - max cosine similarity` to the internal staff-cluster centroids. After the report is fully persisted, System navigates the current browser tab to the report page and presents weaker-coverage evidence first while retaining every selected topic, its OpenAlex ID, subfield, source count, update date, nearest internal cluster, and pending administrator-review status. System applies dimensionality reduction for the exploratory visualization and stores the retrieval and formula inputs needed to audit the run. No LLM executive summary is generated for UC-15. |
+| **Flow of Events** | Actor accesses the Gap Analytics module. System constructs one equal-weight mean expertise vector per eligible staff member so each clustering observation represents institutional capacity rather than a standalone vocabulary tag. Actor initiates the global topic coverage analysis. System keeps Actor on the benchmarking page, displays an explicit processing state, disables both benchmark actions, rejects a concurrent global or peer run, and limits the faculty to five completed global runs per local calendar day by default. System resolves the official OpenAlex Computer Science field and its subfields. For each subfield, System selects the two primary topics with the highest current count of articles, reviews, books, and book chapters. System embeds each topic name and description using the configured embedding model and calculates `1 - max cosine similarity` to the internal staff-cluster centroids. After the report is fully persisted, System navigates the current browser tab to the report page and presents weaker-coverage evidence first while retaining every selected topic, its OpenAlex ID, subfield, source count, update date, nearest internal cluster, and pending administrator-review status. System applies dimensionality reduction for the exploratory visualization and stores the retrieval and formula inputs needed to audit the run. No LLM executive summary is generated for UC-15. |
 | **Alternative Flow\- Administrative Interpretation** | **@Step 5** Actor sorts evidence by weaker coverage, stronger coverage, or computer-science subfield and interprets it alongside programme priorities, staff workload, development opportunities, recruitment plans, and collaboration options. System does not convert semantic distance into an automatic staffing decision. |
 | **Exception Flow\- API Connection Timeout**  | **@Step 3** If OpenAlex fails to respond after bounded retries, System returns a service-unavailable error. Previously persisted global runs remain available to the combined-analysis workflow, but the failed request does not fabricate or silently reuse current data. |
 | **Exception Flow \- Insufficient Internal Data**  | **@Step 4** If System cannot identify sufficient internal expertise clusters to perform a comparison, it prompts Actor to trigger a manual expertise sync to populate the database.  |
@@ -286,7 +298,7 @@ for administrators, retaining portfolio-based visibility.
 
 UC-6 display follow-up (2026-11-22): Dashboard again includes two overview totals:
 active academic staff (including dual-role staff) and distinct validated or
-confidence-qualified expertise tags across the full cohort. Info tips define
+retained expertise tags across the full cohort. Info tips define
 the counts; the chart still presents only the top 12 tags. The table heading
 has additional spacing. UC-9/11 and dual-role switching retain their behavior
 with smaller controls, publication titles and validation badges.
@@ -314,4 +326,171 @@ while human-confirmed/custom/legacy tags are preserved. Explicit removals persis
 as user-specific dismissals; manual re-addition restores a custom validated tag.
 Evidence, completion and job results commit together. Old pipeline versions need
 one bounded catch-up. See `docs/NLP_UPDATE_WORKFLOW.md` for the full rules and
-`backend/evaluation/reports/tag_evidence_20261202.md` for scenario verification.
+`backend/evaluation/reports/history/tag_evidence_20261202.md` for scenario verification.
+
+### UAT visual and terminology revision (2026-12-03)
+
+Runtime model revision (2026-12-13): UC-8/9/12 publication normalization uses
+Gemini 3.8 Flash with low Thinking, indexed JSON evidence and up to eight
+concurrent batches per job. UC-14's optional explanation shares Gemini low.
+The existing job workflow and 30-publication limit remain. Changing the NLP
+profile produces a new processing version; existing abstracts may be processed
+again on a subsequent bounded job without deleting user-confirmed tags.
+Report revisions: NLP Implementation, Model Selection and Evaluation.
+
+UC-6: the staff expertise table uses a neutral grey-blue row-heading column
+and plain, vertically spaced staff names, with the existing expansion control.
+UC-7: the search scope is a concise input placeholder. Header search results
+separate department and email with layout spacing and retain the email's casing.
+UC-7/9 share a styled single-select popup with arrow-key navigation, Enter
+selection, Escape dismissal, type-ahead, and labelled options.
+UC-7/12 call the external publication and expertise refresh **Sync Publications
+& Expertise**; UC-9 calls pending-abstract NLP **Generate Expertise Tags**.
+UC-11 still saves manual refinement with **Save changes**. These operations keep
+the existing API and durable job workflow.
+UC-7/18: a completely empty staff card displays the CV unavailability reason
+beside its disabled preview action. Publications or academic background alone
+remain sufficient; expertise tags are not mandatory.
+UC-14: report section headings are larger; PDF metadata uses separate lines,
+staff names are batch-loaded for export, filenames and PDF document titles are
+descriptive, and table headings repeat across pages. Overall Match has a bar
+on the existing 0-to-1 scale. The popup tooltip and printed score guide explain
+best-tag cosine similarity, one-hop spreading activation,
+and the unchanged 70/30 combination. Scores remain ranking measures.
+
+Report revision: update 4.3.2 (UC-6/7), 4.3.3 (UC-9), 4.3.4 (UC-11/12),
+4.3.5 (UC-14), 4.3.7 (UC-18), and corresponding screenshots in 5.3.2.1,
+5.3.2.3–5.3.2.4, 5.3.3.1, 5.3.3.3, and the two 5.3.3.6 mapping subsections.
+The report DOCX is left unchanged pending replacement of those screenshots.
+
+Verification for this revision: frontend production build passed; six focused
+mapping/export tests passed across targeted runs. Desktop Chrome previews used
+synthetic data to inspect profile typography and history, CSV import hierarchy,
+header-search metadata, both styled filters, arrow-key/Enter selection,
+publication filtering, empty-CV feedback, Dashboard staff expansion, and the
+shared mapping-report dialog/score tooltip. Poppler-rendered PDF samples covered
+long names and a 30-entry multipage report; the first-page table flow, repeated
+headers, spacing and score guide were visually inspected. Live external sync
+and real-data API integration were not exercised by this UI review.
+
+
+### Expertise origin and confirmation revision (2026-12-13)
+
+UC-7/11: remove confidence percentages while preserving existing layout and
+field groups. Origin displays System-generated or Staff-added, independent of
+confirmation. Confirm stages a change; Pending save appears beside the tag name
+and Undo confirmation remains in the action area until Save changes succeeds.
+Saved confirmation replaces the button with
+Confirmed in the same action area; confirmation does not rewrite origin.
+Historical user_validated source values display as System-generated.
+
+UC-8/9/12: generation and paper evidence no longer request or store LLM
+self-scores. Changing the generation schema creates a new processing version;
+old abstracts are caught up through the existing bounded sync path.
+UC-14: Content Match is best-tag cosine without a self-score multiplier; the
+70/30 combined formula and spreading component remain.
+UC-15/17: valid retained tag embeddings contribute equally to staff vectors;
+there is no self-score cutoff. UC-18: default tag selection keeps confirmed
+labels preferred and sorts labels alphabetically. Saved analytical reports
+retain their old values; new reports use the revised method.
+
+Report updates: 4.3.2 (UC-7), 4.3.4 (UC-11), 4.3.5 (UC-14), 4.3.7 (UC-18),
+NLP Implementation, Database Design, Internal Expertise Representation and
+Evaluation. Replace affected UI screenshots and score formulas. The report DOCX
+has not been rewritten; historical evaluation scores must remain dated.
+
+Verification: 2026-12-13 targeted checks cover 157 distinct tests across
+normalization, matching, internal/global coverage, profile ordering, export,
+provider tooling and PostgreSQL tag/refinement/sync flows. Failed test
+expectations were corrected and only affected checks repeated. Frontend
+production build and `alembic check` passed. Migration e12c8b4a9f60 was applied
+locally; before/after record digests excluding the removed field matched for
+users, ORCID profiles, publications, abstracts, tag vocabulary, user links and
+publication evidence. Browser acceptance is not included in these checks.
+
+### Tag review clarity revision (2026-12-20)
+
+UC-11: tag labels, recorded domains, categories and supporting keywords use word-initial
+capitals for display; stored values and literal abstract excerpts retain their
+original casing. Source-publication phrases are labelled Supporting keywords (SciBERT):
+they support the normalized tag, rather than representing alternative labels
+from which one was selected. A paper can support several tags; a tag can have
+several source papers. Domain is an optional AI-assigned broad discipline,
+Category is the optional immediate parent field, and neither uses an enforced
+classification vocabulary. Empty domains are omitted rather than displayed as
+Unclassified; the domain information control has been removed.
+
+Internal freshness flags remain available to the processing workflow; the UI no
+longer repeats Evidence needs refresh or Awaiting update on source cards or tag
+chips. The per-paper Expertise Tags Processed/Pending field is removed. Users
+start Generate Expertise Tags on Publications (or ordinary synchronization) to
+process pending abstracts. Actual queue progress, remaining counts, errors and
+terminal results remain in the existing synchronization dialog. Confirm and
+Save changes do not run NLP or refresh evidence.
+Inline editing/replacement of a tag is not implemented; existing removal and
+manual addition remain available. Canonical tag rows are shared between users,
+so a future personal edit must not rename the shared row or fabricate AI evidence.
+
+Report updates: 4.3.4 (UC-11 flow and manual-add alternative) and 5.3.2.2
+(Expertise Tag Refinement Page, Figure 29). Replace the affected screenshot and
+explain supporting keywords, field hierarchy and stale evidence. The report
+DOCX remains unchanged.
+
+All on-screen publication records use PublicationDetails for the same title
+typography and Venue/Year layout: Profile Overview/Recent Publications,
+Publications & Abstracts, Export Portfolio Snapshot, Staff Directory and source
+cards. Field names are bold, publication tags use a larger full-width row, and
+Pending save has the same 24px height as the tag label line. Source records expose
+venue and openalex_id; publication responses also expose openalex_id. These are
+existing database columns, so no migration is needed. Missing or invalid work IDs
+produce plain titles; valid IDs link to https://openalex.org/works/W… .
+
+The Publications & Abstracts UI accepts text only for both supplementing and
+editing. Its file input, upload action and associated state are removed. The
+existing upload API is retained for compatibility and is not called by this page.
+Report revisions also affect UC-9 in 4.3.3 and its page in 5.3.2.4, plus the
+publication displays in Profile Overview, Export and Staff Profiles. No report
+DOCX or screenshots were rewritten in this revision.
+
+#### Current NLP-to-staff review lifecycle
+
+1. First-login/manual/admin/quarterly synchronization harvests and stores
+   publications. Existing records and staff-supplied abstracts are preserved.
+   A missing abstract is supplied with pasted text; saving text alone runs no NLP.
+2. Synchronization, or Generate Expertise Tags without harvesting, selects up to
+   30 pending nonempty abstracts. Candidate words/phrases are extracted locally,
+   lowercased and ranked using SciBERT similarity with a frequency adjustment.
+   Up to 15 candidates per paper go to the LLM with its abstract context.
+3. The LLM produces canonical expertise labels per paper and selects supporting
+   candidates and original abstract snippets. Backend validation checks paper
+   ownership of candidates and literal excerpts; it does not prove semantic
+   correctness. Multiple candidates may support a label, and multiple papers
+   may support the same label. Labels, embeddings, personal links, evidence and
+   completion markers are committed together; failure does not save partial NLP.
+4. Generated labels are already part of the personal profile before confirmation.
+   Confirm stages human approval, Remove stages profile removal, and Add stages
+   a personal label. Save changes persists them; at least one tag must remain.
+   New manual labels get embeddings without LLM rewriting or invented sources.
+5. Subsequent successful generation preserves confirmed and staff-added links.
+   It replaces processed papers' evidence and may retire unsupported, unconfirmed
+   AI links. Removed tag IDs are remembered per user and are not automatically
+   restored. Explicitly adding the same label restores it. This is label identity
+   matching, not semantic blocking of all possible synonyms.
+6. Remove plus Add changes the staff expertise set, not the AI extraction for an
+   individual paper. A differently named manual label does not inherit the removed
+   tag's paper evidence. Existing paper tags can remain visible as excluded from
+   the profile. Inline editing and manual paper-to-tag reassignment are not part
+   of the current delivery scope.
+
+Processing versions include model/provider and semantic processing settings, so
+changing those settings can mark existing completion as old even without staff
+edits. Real abstract edits also invalidate completion; whitespace-only edits do
+not. Confirm, Remove and Add do not invalidate abstract completion. Backend
+versioning behavior is unchanged by this UI revision.
+
+Verification: seven focused React rendering checks and the final frontend build
+passed. Three focused PostgreSQL cases passed for source metadata and human tag
+retention/removal; the source case was rerun after exposing openalex_id in
+PublicationOut and passed. Native Chrome screenshots covered the publication
+list and refinement list. Dialog interaction could not be completed because
+native click geometry failed; no live staff data was edited or NLP job started.

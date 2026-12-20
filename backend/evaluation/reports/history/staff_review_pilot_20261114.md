@@ -69,7 +69,7 @@ task and must not be presented as an equivalent speed improvement.
   recorded. Publication coverage and attribution need reviewer confirmation.
 - The 30-abstract cap, 64-token SciBERT truncation, 4,000-character LLM context,
   overlapping context windows and exact-only cross-batch label deduplication are
-  documented in [the protocol](../STAFF_REVIEW_PROTOCOL.md). Whole-staff tag counts
+  documented in [the protocol](../../guides/STAFF_REVIEW_PROTOCOL.md). Whole-staff tag counts
   can exceed the prompt's per-batch 5-10 aim; no tags were removed before review.
 - One candidate has a smaller available corpus; the selection is purposive and
   not a faculty census or a held-out accuracy benchmark.

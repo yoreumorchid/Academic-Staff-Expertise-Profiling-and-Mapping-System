@@ -2,7 +2,7 @@
 
 Exact and one-to-one semantic matching, document-macro and pooled-micro
 metrics. The legacy dataset and threshold are development evidence only.
-See evaluation/GOLD_PROTOCOL.md before conducting a final evaluation.
+See evaluation/guides/GOLD_PROTOCOL.md before conducting a final evaluation.
 Optional --emit-pairs writes predictions to CSV; it does not access the DB.
 """
 from __future__ import annotations

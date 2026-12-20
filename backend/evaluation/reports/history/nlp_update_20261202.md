@@ -126,4 +126,4 @@ verification harness, not an additional passing browser test.
   save/queue/polling sequence diagrams, incremental selection, concurrency,
   failure recovery, evaluation evidence and these limitations when restored.
 
-The maintained behavior specification is [NLP_UPDATE_WORKFLOW.md](../../../docs/NLP_UPDATE_WORKFLOW.md).
+The maintained behavior specification is [NLP_UPDATE_WORKFLOW.md](../../../../docs/NLP_UPDATE_WORKFLOW.md).

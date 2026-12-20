@@ -1,0 +1,760 @@
+{
+  "date": "2026-12-03",
+  "scope": "Engineering measurements only; semantic accuracy pending independent human review",
+  "scenarios": [
+    {
+      "source": "thinking_comparison",
+      "profile": "deepseek_high_plain",
+      "model": "deepseek-flash",
+      "thinking": "high",
+      "workflow": "standard",
+      "papers": 6,
+      "concurrency": 1,
+      "rounds": 3,
+      "seconds": [
+        73.044,
+        98.359,
+        78.913
+      ],
+      "median_seconds": 78.913,
+      "complete_rounds": 3,
+      "requests": 6,
+      "validated_requests": 6,
+      "errors": {},
+      "median_cost_observed_cache_usd": {
+        "low": 0.010899899999999999,
+        "high": 0.021799799999999998
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.011840700000000001,
+        "high": 0.023681400000000002
+      }
+    },
+    {
+      "source": "thinking_comparison",
+      "profile": "deepseek_high_json",
+      "model": "deepseek-flash",
+      "thinking": "high",
+      "workflow": "standard",
+      "papers": 6,
+      "concurrency": 1,
+      "rounds": 3,
+      "seconds": [
+        62.329,
+        29.411,
+        19.103
+      ],
+      "median_seconds": 29.411,
+      "complete_rounds": 0,
+      "requests": 6,
+      "validated_requests": 3,
+      "errors": {
+        "source_phrases": 3
+      },
+      "median_cost_observed_cache_usd": {
+        "low": 0.0042927,
+        "high": 0.0085854
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.0052335,
+        "high": 0.010467
+      }
+    },
+    {
+      "source": "thinking_comparison",
+      "profile": "deepseek_low_json",
+      "model": "deepseek-flash",
+      "thinking": "low",
+      "workflow": "standard",
+      "papers": 6,
+      "concurrency": 1,
+      "rounds": 3,
+      "seconds": [
+        14.991,
+        15.127,
+        10.199
+      ],
+      "median_seconds": 14.991,
+      "complete_rounds": 0,
+      "requests": 6,
+      "validated_requests": 0,
+      "errors": {
+        "source_phrases": 6
+      },
+      "median_cost_observed_cache_usd": {
+        "low": 0.0023025,
+        "high": 0.004605
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.0032433,
+        "high": 0.0064866
+      }
+    },
+    {
+      "source": "thinking_comparison",
+      "profile": "deepseek_off_json",
+      "model": "deepseek-flash",
+      "thinking": "off",
+      "workflow": "standard",
+      "papers": 6,
+      "concurrency": 1,
+      "rounds": 3,
+      "seconds": [
+        6.649,
+        7.46,
+        7.164
+      ],
+      "median_seconds": 7.164,
+      "complete_rounds": 0,
+      "requests": 6,
+      "validated_requests": 0,
+      "errors": {
+        "source_phrases": 6
+      },
+      "median_cost_observed_cache_usd": {
+        "low": 0.0012399,
+        "high": 0.0024798
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.0021669,
+        "high": 0.0043338
+      }
+    },
+    {
+      "source": "thinking_comparison",
+      "profile": "openai_json",
+      "model": "gpt-4o-mini",
+      "thinking": "provider_default",
+      "workflow": "standard",
+      "papers": 6,
+      "concurrency": 1,
+      "rounds": 3,
+      "seconds": [
+        2.004,
+        1.002,
+        1.046
+      ],
+      "median_seconds": 1.046,
+      "complete_rounds": 0,
+      "requests": 6,
+      "validated_requests": 0,
+      "errors": {
+        "rate_limit": 6
+      },
+      "median_cost_observed_cache_usd": null,
+      "median_cost_uncached_standard_usd": null
+    },
+    {
+      "source": "indexed_comparison",
+      "profile": "deepseek_low_json",
+      "model": "deepseek-flash",
+      "thinking": "low",
+      "workflow": "indexed",
+      "papers": 6,
+      "concurrency": 1,
+      "rounds": 3,
+      "seconds": [
+        9.236,
+        16.359,
+        7.728
+      ],
+      "median_seconds": 9.236,
+      "complete_rounds": 3,
+      "requests": 6,
+      "validated_requests": 6,
+      "errors": {},
+      "median_cost_observed_cache_usd": {
+        "low": 0.0019439400000000001,
+        "high": 0.0038878800000000002
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.0026025,
+        "high": 0.005205
+      }
+    },
+    {
+      "source": "indexed_comparison",
+      "profile": "deepseek_off_json",
+      "model": "deepseek-flash",
+      "thinking": "off",
+      "workflow": "indexed",
+      "papers": 6,
+      "concurrency": 1,
+      "rounds": 3,
+      "seconds": [
+        4.797,
+        4.346,
+        4.91
+      ],
+      "median_seconds": 4.797,
+      "complete_rounds": 3,
+      "requests": 6,
+      "validated_requests": 6,
+      "errors": {},
+      "median_cost_observed_cache_usd": {
+        "low": 0.00093642,
+        "high": 0.00187284
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.0018896999999999998,
+        "high": 0.0037793999999999996
+      }
+    },
+    {
+      "source": "direct_comparison",
+      "profile": "deepseek_low_json",
+      "model": "deepseek-flash",
+      "thinking": "low",
+      "workflow": "direct",
+      "papers": 6,
+      "concurrency": 1,
+      "rounds": 3,
+      "seconds": [
+        11.017,
+        9.601,
+        13.879
+      ],
+      "median_seconds": 11.017,
+      "complete_rounds": 2,
+      "requests": 6,
+      "validated_requests": 5,
+      "errors": {
+        "evidence_reference": 1
+      },
+      "median_cost_observed_cache_usd": {
+        "low": 0.002015574,
+        "high": 0.004031148
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.00269295,
+        "high": 0.0053859
+      }
+    },
+    {
+      "source": "direct_comparison",
+      "profile": "deepseek_off_json",
+      "model": "deepseek-flash",
+      "thinking": "off",
+      "workflow": "direct",
+      "papers": 6,
+      "concurrency": 1,
+      "rounds": 3,
+      "seconds": [
+        4.739,
+        5.02,
+        5.655
+      ],
+      "median_seconds": 5.02,
+      "complete_rounds": 3,
+      "requests": 6,
+      "validated_requests": 6,
+      "errors": {},
+      "median_cost_observed_cache_usd": {
+        "low": 0.0009417659999999999,
+        "high": 0.0018835319999999998
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.00183675,
+        "high": 0.0036735
+      }
+    },
+    {
+      "source": "indexed_v2_30",
+      "profile": "deepseek_off_json",
+      "model": "deepseek-flash",
+      "thinking": "off",
+      "workflow": "indexed",
+      "papers": 30,
+      "concurrency": 4,
+      "rounds": 3,
+      "seconds": [
+        6.842,
+        7.437,
+        7.063
+      ],
+      "median_seconds": 7.063,
+      "complete_rounds": 3,
+      "requests": 30,
+      "validated_requests": 30,
+      "errors": {},
+      "median_cost_observed_cache_usd": {
+        "low": 0.004066002,
+        "high": 0.008132004
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.00929685,
+        "high": 0.0185937
+      }
+    },
+    {
+      "source": "indexed_v2_100",
+      "profile": "deepseek_off_json",
+      "model": "deepseek-flash",
+      "thinking": "off",
+      "workflow": "indexed",
+      "papers": 100,
+      "concurrency": 4,
+      "rounds": 3,
+      "seconds": [
+        24.281,
+        22.796,
+        22.943
+      ],
+      "median_seconds": 22.943,
+      "complete_rounds": 0,
+      "requests": 102,
+      "validated_requests": 98,
+      "errors": {
+        "evidence_reference": 4
+      },
+      "median_cost_observed_cache_usd": {
+        "low": 0.01592346,
+        "high": 0.03184692
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.033937199999999994,
+        "high": 0.06787439999999999
+      }
+    },
+    {
+      "source": "direct_30",
+      "profile": "deepseek_off_json",
+      "model": "deepseek-flash",
+      "thinking": "off",
+      "workflow": "direct",
+      "papers": 30,
+      "concurrency": 4,
+      "rounds": 3,
+      "seconds": [
+        7.443,
+        7.493,
+        7.609
+      ],
+      "median_seconds": 7.493,
+      "complete_rounds": 3,
+      "requests": 30,
+      "validated_requests": 30,
+      "errors": {},
+      "median_cost_observed_cache_usd": {
+        "low": 0.004458462,
+        "high": 0.008916924
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.009025950000000001,
+        "high": 0.018051900000000003
+      }
+    },
+    {
+      "source": "indexed_low_100",
+      "profile": "deepseek_low_json",
+      "model": "deepseek-flash",
+      "thinking": "low",
+      "workflow": "indexed",
+      "papers": 100,
+      "concurrency": 4,
+      "rounds": 3,
+      "seconds": [
+        131.732,
+        132.122,
+        130.753
+      ],
+      "median_seconds": 131.732,
+      "complete_rounds": 3,
+      "requests": 102,
+      "validated_requests": 102,
+      "errors": {},
+      "median_cost_observed_cache_usd": {
+        "low": 0.045598392,
+        "high": 0.091196784
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.0634434,
+        "high": 0.1268868
+      }
+    },
+    {
+      "source": "paired_indexed_v2_6",
+      "profile": "deepseek_low_json",
+      "model": "deepseek-flash",
+      "thinking": "low",
+      "workflow": "indexed",
+      "papers": 6,
+      "concurrency": 1,
+      "rounds": 3,
+      "seconds": [
+        19.786,
+        18.029,
+        8.519
+      ],
+      "median_seconds": 18.029,
+      "complete_rounds": 3,
+      "requests": 6,
+      "validated_requests": 6,
+      "errors": {},
+      "median_cost_observed_cache_usd": {
+        "low": 0.0024827039999999996,
+        "high": 0.004965407999999999
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.0035363999999999994,
+        "high": 0.007072799999999999
+      }
+    },
+    {
+      "source": "paired_indexed_v2_6",
+      "profile": "deepseek_off_json",
+      "model": "deepseek-flash",
+      "thinking": "off",
+      "workflow": "indexed",
+      "papers": 6,
+      "concurrency": 1,
+      "rounds": 3,
+      "seconds": [
+        4.574,
+        4.539,
+        4.316
+      ],
+      "median_seconds": 4.539,
+      "complete_rounds": 3,
+      "requests": 6,
+      "validated_requests": 6,
+      "errors": {},
+      "median_cost_observed_cache_usd": {
+        "low": 0.000876504,
+        "high": 0.001753008
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.0019301999999999998,
+        "high": 0.0038603999999999995
+      }
+    },
+    {
+      "source": "paired_indexed_v2_6",
+      "profile": "gemini_json",
+      "model": "gemini-3.5-flash-lite",
+      "thinking": "provider_default",
+      "workflow": "indexed",
+      "papers": 6,
+      "concurrency": 1,
+      "rounds": 3,
+      "seconds": [
+        4.261,
+        3.594,
+        3.883
+      ],
+      "median_seconds": 3.883,
+      "complete_rounds": 3,
+      "requests": 6,
+      "validated_requests": 6,
+      "errors": {},
+      "median_cost_observed_cache_usd": {
+        "low": 0.0057789,
+        "high": 0.0057789
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.0057789,
+        "high": 0.0057789
+      }
+    },
+    {
+      "source": "gemini_standard_6",
+      "profile": "gemini_json",
+      "model": "gemini-3.5-flash-lite",
+      "thinking": "provider_default",
+      "workflow": "standard",
+      "papers": 6,
+      "concurrency": 1,
+      "rounds": 3,
+      "seconds": [
+        5.908,
+        5.816,
+        4.707
+      ],
+      "median_seconds": 5.816,
+      "complete_rounds": 0,
+      "requests": 6,
+      "validated_requests": 2,
+      "errors": {
+        "source_phrases": 4
+      },
+      "median_cost_observed_cache_usd": {
+        "low": 0.006930100000000001,
+        "high": 0.006930100000000001
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.006930100000000001,
+        "high": 0.006930100000000001
+      }
+    },
+    {
+      "source": "gemini_indexed_6",
+      "profile": "gemini_json",
+      "model": "gemini-3.5-flash-lite",
+      "thinking": "provider_default",
+      "workflow": "indexed",
+      "papers": 6,
+      "concurrency": 1,
+      "rounds": 3,
+      "seconds": [
+        3.626,
+        3.829,
+        3.753
+      ],
+      "median_seconds": 3.753,
+      "complete_rounds": 3,
+      "requests": 6,
+      "validated_requests": 6,
+      "errors": {},
+      "median_cost_observed_cache_usd": {
+        "low": 0.0055138999999999995,
+        "high": 0.0055138999999999995
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.0055138999999999995,
+        "high": 0.0055138999999999995
+      }
+    },
+    {
+      "source": "gemini_direct_6",
+      "profile": "gemini_json",
+      "model": "gemini-3.5-flash-lite",
+      "thinking": "provider_default",
+      "workflow": "direct",
+      "papers": 6,
+      "concurrency": 1,
+      "rounds": 3,
+      "seconds": [
+        3.914,
+        4.054,
+        3.923
+      ],
+      "median_seconds": 3.923,
+      "complete_rounds": 2,
+      "requests": 6,
+      "validated_requests": 5,
+      "errors": {
+        "evidence_reference": 1
+      },
+      "median_cost_observed_cache_usd": {
+        "low": 0.0058175,
+        "high": 0.0058175
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.0058175,
+        "high": 0.0058175
+      }
+    },
+    {
+      "source": "gemini_indexed_100",
+      "profile": "gemini_json",
+      "model": "gemini-3.5-flash-lite",
+      "thinking": "provider_default",
+      "workflow": "indexed",
+      "papers": 100,
+      "concurrency": 4,
+      "rounds": 3,
+      "seconds": [
+        18.632,
+        22.66,
+        19.518
+      ],
+      "median_seconds": 19.518,
+      "complete_rounds": 0,
+      "requests": 102,
+      "validated_requests": 96,
+      "errors": {
+        "evidence_reference": 6
+      },
+      "median_cost_observed_cache_usd": {
+        "low": 0.09684939999999999,
+        "high": 0.09684939999999999
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.09684939999999999,
+        "high": 0.09684939999999999
+      }
+    },
+    {
+      "source": "gemini_thinking_6",
+      "profile": "gemini_minimal_json",
+      "model": "gemini-3.5-flash-lite",
+      "thinking": "minimal",
+      "workflow": "indexed",
+      "papers": 6,
+      "concurrency": 1,
+      "rounds": 3,
+      "seconds": [
+        3.858,
+        2.901,
+        3.825
+      ],
+      "median_seconds": 3.825,
+      "complete_rounds": 2,
+      "requests": 6,
+      "validated_requests": 5,
+      "errors": {
+        "evidence_reference": 1
+      },
+      "median_cost_observed_cache_usd": {
+        "low": 0.0060339,
+        "high": 0.0060339
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.0060339,
+        "high": 0.0060339
+      }
+    },
+    {
+      "source": "gemini_thinking_6",
+      "profile": "gemini_low_json",
+      "model": "gemini-3.5-flash-lite",
+      "thinking": "low",
+      "workflow": "indexed",
+      "papers": 6,
+      "concurrency": 1,
+      "rounds": 3,
+      "seconds": [
+        3.627,
+        3.197,
+        3.412
+      ],
+      "median_seconds": 3.412,
+      "complete_rounds": 3,
+      "requests": 6,
+      "validated_requests": 6,
+      "errors": {},
+      "median_cost_observed_cache_usd": {
+        "low": 0.0049739,
+        "high": 0.0049739
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.0049739,
+        "high": 0.0049739
+      }
+    },
+    {
+      "source": "gemini_thinking_6",
+      "profile": "gemini_high_json",
+      "model": "gemini-3.5-flash-lite",
+      "thinking": "high",
+      "workflow": "indexed",
+      "papers": 6,
+      "concurrency": 1,
+      "rounds": 3,
+      "seconds": [
+        23.13,
+        20.045,
+        19.976
+      ],
+      "median_seconds": 20.045,
+      "complete_rounds": 3,
+      "requests": 6,
+      "validated_requests": 6,
+      "errors": {},
+      "median_cost_observed_cache_usd": {
+        "low": 0.025128900000000003,
+        "high": 0.025128900000000003
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.025128900000000003,
+        "high": 0.025128900000000003
+      }
+    },
+    {
+      "source": "gemini_thinking_100",
+      "profile": "gemini_low_json",
+      "model": "gemini-3.5-flash-lite",
+      "thinking": "low",
+      "workflow": "indexed",
+      "papers": 100,
+      "concurrency": 4,
+      "rounds": 3,
+      "seconds": [
+        18.56,
+        18.205,
+        18.891
+      ],
+      "median_seconds": 18.56,
+      "complete_rounds": 2,
+      "requests": 102,
+      "validated_requests": 101,
+      "errors": {
+        "evidence_reference": 1
+      },
+      "median_cost_observed_cache_usd": {
+        "low": 0.09632189999999999,
+        "high": 0.09632189999999999
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.09632189999999999,
+        "high": 0.09632189999999999
+      }
+    },
+    {
+      "source": "gemini_thinking_100",
+      "profile": "gemini_high_json",
+      "model": "gemini-3.5-flash-lite",
+      "thinking": "high",
+      "workflow": "indexed",
+      "papers": 100,
+      "concurrency": 4,
+      "rounds": 3,
+      "seconds": [
+        110.719,
+        116.766,
+        121.288
+      ],
+      "median_seconds": 116.766,
+      "complete_rounds": 3,
+      "requests": 102,
+      "validated_requests": 102,
+      "errors": {},
+      "median_cost_observed_cache_usd": {
+        "low": 0.4626869,
+        "high": 0.4626869
+      },
+      "median_cost_uncached_standard_usd": {
+        "low": 0.4626869,
+        "high": 0.4626869
+      }
+    }
+  ],
+  "concurrency_indexed_v1": [
+    {
+      "concurrency": 1,
+      "median_seconds": 22.18546259996947,
+      "validated_requests": 28,
+      "requests": 30,
+      "complete_rounds": 1,
+      "rounds": 3
+    },
+    {
+      "concurrency": 2,
+      "median_seconds": 12.303915499942377,
+      "validated_requests": 30,
+      "requests": 30,
+      "complete_rounds": 3,
+      "rounds": 3
+    },
+    {
+      "concurrency": 4,
+      "median_seconds": 7.64855289994739,
+      "validated_requests": 28,
+      "requests": 30,
+      "complete_rounds": 1,
+      "rounds": 3
+    }
+  ],
+  "local_extraction_seconds_including_cold_start": {
+    "frozen30": 39.17134790017735,
+    "frozen100": 141.27631810086314
+  },
+  "semantic_accuracy": "Not measured against independent human gold; AI draft/review only.",
+  "price_sources": {
+    "date": "2026-12-03",
+    "deepseek": "https://api-docs.deepseek.com/quick_start/pricing/",
+    "gemini": "https://aistudio.google.com/docs/models/gemini-3.5-flash-lite#pricing"
+  },
+  "latency_includes_failed_attempts": true,
+  "accuracy_is_not_validation_rate": true
+}

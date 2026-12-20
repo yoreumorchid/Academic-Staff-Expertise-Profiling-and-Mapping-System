@@ -4,6 +4,16 @@ Runtime selection/failure behavior updated 2026-12-02; model descriptions and in
 implementation, not validated accuracy. The report source is unavailable; use
 this document for Methodology / NLP / Implementation and limitations.
 
+2026-12-13 opt-in controls: the default concurrency remains 2, with a validated
+configuration range 1–12. Publication NLP can select native JSON output,
+provider-specific Thinking and the indexed evidence protocol. The latter returns
+candidate/snippet IDs and reconstructs literal quotes locally; invalid IDs still
+fail. Opt-in processing signatures include provider/model, prompt rules and
+output settings; execution-only concurrency/loading changes do not invalidate
+completed work. Local-only model loading resolves cached physical snapshots for
+SciBERT/MiniLM. Defaults are not automatically deployed by an experiment.
+See the [current performance workflow](../NLP_PERFORMANCE_WORKFLOW.md).
+
 ```mermaid
 flowchart LR
   O[ORCID identity] --> A[OpenAlex author works]
@@ -32,9 +42,19 @@ flowchart LR
 | Publication identity | Keep up to 15 unique candidates and the original publication ID for each abstract. No anonymous cross-paper phrase merge. | A frequent collaborative topic is not proof of individual contribution. No author-contribution weighting exists. |
 | `llm_normalize.py` | Production uses `normalize_publication_batch`: whole-paper inputs with at most 50 candidates per call; each abstract context is capped at 4,000 characters. Require exact paper-ID coverage, per-paper source phrases and literal quoted evidence. | 180-second call deadline; malformed/foreign/missing evidence fails the job. Domain/parent/CV-style instructions are retained. Labels merge case-insensitively without discarding evidence. Empty explicit tag lists are valid. Legacy pooled helpers remain for historical collector reproduction only. |
 | `embeddings.py` | MiniLM embeds full abstract strings and final tag labels separately from SciBERT extraction. | Config default `sentence-transformers/all-MiniLM-L6-v2`, normalized 384-dimensional vectors, batch size 32. Effective text truncation follows the loaded sentence-transformer model. Record loaded revision/configuration per experiment; do not assume provider/model aliases identify immutable weights. |
-| Persistence / review | Store user links and unique paper/tag evidence with normalized abstract fingerprints, original excerpts, phrases, per-paper confidence and provider/model/version metadata. Editing a paper replaces only its evidence after successful recomputation. | AI link confidence is the maximum stored supporting-paper confidence, not a calibrated probability. Human-added/validated tags are protected. Unsupported previously evidenced unvalidated AI links are retired; user dismissals prevent silent reintroduction. Legacy tags without evidence are preserved without fabricated sources. |
+| Persistence / review | Store user links and unique paper/tag evidence with normalized abstract fingerprints, original excerpts, phrases, provider/model/version metadata. Editing a paper replaces only its evidence after successful recomputation. | Human-added/validated tags are protected. Unsupported previously evidenced unvalidated AI links are retired; user dismissals prevent silent reintroduction. Legacy tags without evidence are preserved without fabricated sources. |
 
 ## Alternate paths and failures
+
+2026-12-03 execution optimization: abstract vectors use one ordered `embed_texts`
+call and whole-paper LLM batches run in waves of at most two
+(`NLP_LLM_CONCURRENCY`; 1 restores serial). Candidate selection, prompts, models,
+paper identities and strict evidence validation are unchanged. A failed wave
+finishes its in-flight calls, starts no later wave and commits no partial result.
+Concurrency is recorded in processing metadata; stage/token counts are logged
+without adding abstract text. See the
+[read-only replay and timing evidence](../reports/history/nlp_performance_20261203.md).
+No claim of faster model reasoning or improved accuracy follows from overlap.
 
 No new DOI and no pending abstract returns no-new-data without embedding,
 SciBERT or LLM calls. A completed abstract with zero resulting tags is still
@@ -51,6 +71,9 @@ terminal job state commit atomically. A failed attempt rolls back the selected
 batch's NLP results and leaves previously saved user input pending. Retryable
 provider failures use the existing bounded Celery retry; exhaustion/permanent
 errors become FAILED. Capped successes explicitly report remaining pending rows.
+Malformed output and invalid publication evidence now have privacy-safe failure
+categories (JSON, schema, IDs, phrases, excerpts). These validation failures are
+terminal and do not trigger the transient-provider automatic retry budget.
 A missing current evidence-pipeline version triggers a bounded one-time catch-up,
 including old completed abstracts. Old evidence stays visibly stale after an edit
 or failed attempt, until a successful replacement. New evidence is available in
@@ -65,12 +88,11 @@ timeouts are separate from a whole-job deadline.
 ## Downstream analytical boundaries
 
 - Course/grant matching ranks deterministically: 0.7 direct similarity plus
-  0.3 co-tag spreading activation. Direct score is the maximum tag cosine times
-  `(0.5 + 0.5 * confidence)`, not a staff centroid. Spreading uses the staff/tag
+  0.3 co-tag spreading activation. Direct score is the maximum tag cosine, not a staff centroid. Spreading uses the staff/tag
   graph with decay 0.5; minimum returned score is 0.05. LLM explanations for top
   results do not determine rank.
-- Internal benchmarking builds normalized weighted staff vectors, includes
-  validated tags or confidence >= 0.7, weights validated tags at 1, and selects
+- Internal benchmarking builds normalized equal-weight mean staff vectors, includes
+  all retained tags with valid embeddings, gives each tag equal weight, and selects
   K-means cluster count using cosine silhouette (seed 42, ten initializations).
   These clusters are not independently annotated expertise ground truth.
 - Global benchmarking uses external OpenAlex topic evidence. Gap priority is

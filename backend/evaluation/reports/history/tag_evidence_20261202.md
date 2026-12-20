@@ -158,4 +158,4 @@ The build emitted the existing non-failing stale Browserslist data warning.
   research evaluation protocol, human review rules and these limitations when
   the report source is restored.
 
-See the maintained [workflow and business rules](../../../docs/NLP_UPDATE_WORKFLOW.md).
+See the maintained [workflow and business rules](../../../../docs/NLP_UPDATE_WORKFLOW.md).
