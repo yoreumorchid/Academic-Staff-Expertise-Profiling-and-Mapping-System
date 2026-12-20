@@ -125,7 +125,7 @@ class ExportService:
     def _default_tags(user: User) -> List[UserExpertiseTag]:
         validated = [link for link in user.expertise_links if link.validated]
         chosen = validated or list(user.expertise_links)
-        return sorted(chosen, key=lambda l: l.confidence, reverse=True)[:6]
+        return sorted(chosen, key=lambda link: link.tag.canonical_label.casefold())[:6]
 
     @staticmethod
     def _default_publications(user: User) -> List[Publication]:

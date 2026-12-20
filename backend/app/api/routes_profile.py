@@ -26,12 +26,11 @@ router = APIRouter(prefix="/profile", tags=["profile"])
 
 
 def _ordered_expertise_links(user: User) -> list[UserExpertiseTag]:
-    """Put validated, high-confidence expertise first across every profile view."""
+    """Put confirmed expertise first, then sort labels alphabetically across every profile view."""
     return sorted(
         user.expertise_links,
         key=lambda link: (
             not link.validated,
-            -link.confidence,
             link.tag.canonical_label.lower(),
         ),
     )

@@ -37,7 +37,8 @@ async def list_expertise(
         select(UserExpertiseTag)
         .where(UserExpertiseTag.user_id == actor.id)
         .options(selectinload(UserExpertiseTag.tag))
-        .order_by(UserExpertiseTag.confidence.desc())
+        .join(UserExpertiseTag.tag)
+        .order_by(UserExpertiseTag.validated.desc(), func.lower(ExpertiseTag.canonical_label), UserExpertiseTag.id)
     )
     rows = (await session.execute(stmt)).scalars().all()
     evidence = await load_tag_evidence(session, actor.id)
@@ -143,13 +144,11 @@ async def _add_custom_tags(
         if tag.id in owned:
             owned[tag.id].source = "user_added"
             owned[tag.id].validated = True
-            owned[tag.id].confidence = 1.0
             continue
         session.add(
             UserExpertiseTag(
                 user_id=user_id,
                 tag_id=tag.id,
-                confidence=1.0,
                 source="user_added",
                 validated=True,
             )

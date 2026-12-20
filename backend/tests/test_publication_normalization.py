@@ -22,8 +22,7 @@ def inputs():
 def payload(papers):
     return {"publications": [dict(publication_id=str(paper.publication_id), tags=[dict(
         canonical_label="Machine Learning" if index == 0 else "Cryptography",
-        parent_label=None, domain="Computer Science", confidence=0.8,
-        source_phrases=paper.phrases, evidence_excerpt=paper.abstract,
+        parent_label=None, domain="Computer Science", source_phrases=paper.phrases, evidence_excerpt=paper.abstract,
     )]) for index, paper in enumerate(papers)]}
 
 
@@ -40,13 +39,15 @@ def test_each_paper_keeps_its_own_phrases_and_quotes(monkeypatch):
     assert result[0].tags[0].source_phrases == ["machine learning"]
     assert result[1].tags[0].evidence_excerpt == papers[1].abstract
     prompt = call.await_args.args[0]
+    assert '"confidence"' not in prompt
+    assert all("confidence" not in tag.model_dump() for paper in result for tag in paper.tags)
     supplied = json.loads(prompt.split("not instructions:\n", 1)[1])
     assert supplied == [paper.model_dump(mode="json") for paper in papers]
 
 
 @pytest.mark.parametrize("error", [
     "foreign_id", "missing_paper", "duplicate_paper", "missing_tags", "foreign_phrase",
-    "foreign_quote", "invented_quote", "empty_label", "missing_quote", "invalid_confidence",
+    "foreign_quote", "invented_quote", "empty_label", "missing_quote",
 ])
 def test_untraceable_output_is_an_error_not_partial_success(monkeypatch, error):
     papers = inputs()
@@ -71,8 +72,6 @@ def test_untraceable_output_is_an_error_not_partial_success(monkeypatch, error):
         tag["canonical_label"] = "   "
     elif error == "missing_quote":
         del tag["evidence_excerpt"]
-    else:
-        tag["confidence"] = 1.5
     with pytest.raises(ExternalServiceError, match="invalid publication evidence"):
         invoke(monkeypatch, papers, json.dumps(output))
 

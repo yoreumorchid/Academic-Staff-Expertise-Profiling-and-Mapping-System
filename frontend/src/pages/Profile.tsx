@@ -375,12 +375,9 @@ function TagSummaryRow({ tag }: { tag: UserExpertiseTag }) {
         {tag.tag.canonical_label}
       </div>
       <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-small">
-        <span className="text-text-secondary">
-          {tag.tag.domain ?? "Unclassified"}
-        </span>
-        <span className="text-text-tertiary">
-          Confidence {(tag.confidence * 100).toFixed(0)}%
-        </span>
+        {tag.tag.domain?.trim() && <span className="text-text-secondary">
+          <span className="font-semibold">Domain:</span> {tag.tag.domain}
+        </span>}
         {tag.validated && (
           <span className="font-signature text-status-green">Validated</span>
         )}

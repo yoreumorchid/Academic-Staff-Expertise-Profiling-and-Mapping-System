@@ -76,7 +76,7 @@ def test_evaluation_selects_prompt_version_and_records_real_evidence(monkeypatch
         assert papers[0].abstract == "Original abstract."
         return [PublicationNLPResult(publication_id=papers[0].publication_id, tags=[EvidenceTag(
             canonical_label="Machine Learning", source_phrases=["machine learning"],
-            evidence_excerpt="Original abstract.", confidence=0.8)])]
+            evidence_excerpt="Original abstract.")])]
 
     async def legacy(*_, **__):
         return [NormalizedTag(canonical_label="Machine Learning")]

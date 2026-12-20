@@ -185,14 +185,8 @@ export function TagRefinementPage() {
                           </dd>
                         </div>
                         <div className="inline-flex items-center gap-1">
-                          <dt className="text-text-tertiary">Confidence</dt>
-                          <dd className="text-text-secondary">
-                            {(t.confidence * 100).toFixed(0)}%
-                          </dd>
-                        </div>
-                        <div className="inline-flex items-center gap-1">
-                          <dt className="text-text-tertiary">Source</dt>
-                          <dd className="text-text-secondary">{{ ai: "AI", user_validated: "Staff Validated", user_added: "Custom", user: "Custom" }[t.source] ?? t.source.replaceAll("_", " ")}</dd>
+                          <dt className="font-semibold text-text-secondary">Origin</dt>
+                          <dd className="text-text-secondary">{{ ai: "System-generated", user_validated: "System-generated", user_added: "Staff-added", user: "Staff-added" }[t.source] ?? t.source.replaceAll("_", " ")}</dd>
                         </div>
                       </dl>
                       {t.tag.parent_label && <p className="mt-1 text-caption text-text-tertiary">Category: {t.tag.parent_label}</p>}

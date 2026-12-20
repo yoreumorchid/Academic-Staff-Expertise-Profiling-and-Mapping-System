@@ -39,7 +39,7 @@ def publication(flow, index=0):
 
 def test_one_tag_retains_all_papers_in_both_views_and_metadata(flow):
     flow.normalization.return_value = [NormalizedTag(canonical_label=f"Forensics {flow.user_id}",
-        parent_label="Computer Vision", domain="Artificial Intelligence", confidence=0.8)]
+        parent_label="Computer Vision", domain="Artificial Intelligence")]
     for index in range(3):
         assert flow.save(index).status_code == 200
     flow.work(flow.start())
@@ -92,14 +92,16 @@ def test_case_variants_merge_without_losing_phrases_or_excerpts(flow, monkeypatc
     async def normalize(papers):
         return [PublicationNLPResult(publication_id=papers[0].publication_id, tags=[
             EvidenceTag(canonical_label=label, source_phrases=["machine learning"],
-                        evidence_excerpt=ABSTRACT[:50], confidence=0.6),
+                        evidence_excerpt=ABSTRACT[:50]),
             EvidenceTag(canonical_label=label.upper(), source_phrases=["software testing"],
-                        evidence_excerpt=ABSTRACT[20:70], confidence=0.9),
+                        evidence_excerpt=ABSTRACT[20:70]),
         ])]
     monkeypatch.setattr(harvest, "normalize_publication_batch", normalize)
     flow.work(flow.start())
     tags = expertise(flow)
-    assert len(tags) == 1 and tags[0]["confidence"] == 0.9
+    assert len(tags) == 1
+    assert "confidence" not in tags[0]
+    assert "confidence" not in tags[0]["publications"][0]
     assert tags[0]["publications"][0]["source_phrases"] == ["machine learning", "software testing"]
     assert len(tags[0]["publications"][0]["excerpts"]) == 2
 
@@ -112,7 +114,7 @@ def test_edit_replaces_only_that_papers_sources_and_retires_unsupported_ai_tag(f
     async def first(papers):
         return [PublicationNLPResult(publication_id=paper.publication_id, tags=[
             EvidenceTag(canonical_label=label, source_phrases=paper.phrases[:1],
-                        evidence_excerpt=paper.abstract[:80], confidence=0.8)
+                        evidence_excerpt=paper.abstract[:80])
             for label in ([old_label, shared] if paper.publication_id == flow.ids[0] else [shared])
         ]) for paper in papers]
     monkeypatch.setattr(harvest, "normalize_publication_batch", first)
@@ -125,7 +127,7 @@ def test_edit_replaces_only_that_papers_sources_and_retires_unsupported_ai_tag(f
     async def corrected(papers):
         return [PublicationNLPResult(publication_id=paper.publication_id, tags=[EvidenceTag(
             canonical_label=f"New {flow.user_id}", source_phrases=paper.phrases[:1],
-            evidence_excerpt=paper.abstract[:80], confidence=0.7)]) for paper in papers]
+            evidence_excerpt=paper.abstract[:80])]) for paper in papers]
     monkeypatch.setattr(harvest, "normalize_publication_batch", corrected)
     flow.work(flow.start())
     flow.embedding.assert_awaited_once_with(ABSTRACT + "corrected")
@@ -234,7 +236,7 @@ def test_current_evidence_is_never_fabricated_for_legacy_tags(flow):
             session.add(tag)
             await session.flush()
             session.add(UserExpertiseTag(user_id=flow.user_id, tag_id=tag.id,
-                confidence=0.7, source="ai", validated=False))
+                source="ai", validated=False))
             await session.commit()
     asyncio.run(seed_legacy())
     assert expertise(flow)[0]["publications"] == []
@@ -258,11 +260,10 @@ def test_evidence_does_not_leak_across_users_sharing_a_canonical_tag(flow):
             session.add(PublicationAbstract(publication_id=other_publication,
                 abstract_text=ABSTRACT, source="manual", nlp_processed_at=None))
             session.add(UserExpertiseTag(user_id=flow.other_id, tag_id=UUID(own["tag"]["id"]),
-                source="ai", confidence=0.7, validated=False))
+                source="ai", validated=False))
             session.add(PublicationTagEvidence(publication_id=other_publication,
                 tag_id=UUID(own["tag"]["id"]), abstract_fingerprint=tag_evidence.abstract_fingerprint(ABSTRACT),
-                source_phrases=["other"], excerpts=["Other user's evidence"], confidence=0.7,
-                processing_metadata={}))
+                source_phrases=["other"], excerpts=["Other user's evidence"], processing_metadata={}))
             await session.commit()
     asyncio.run(seed_other())
     assert [p["id"] for p in expertise(flow)[0]["publications"]] == [str(flow.ids[0])]

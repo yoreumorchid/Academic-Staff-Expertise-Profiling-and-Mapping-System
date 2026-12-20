@@ -27,7 +27,7 @@ from evaluation.scripts._common import write_report
 
 
 def _fixture(group_count: int, *, seed: int) -> tuple[list[ExpertiseEvidence], dict[str, int]]:
-    """Create separable staff groups with uncertain correct and noisy links."""
+    """Create separable staff groups with correct and noisy links with equal weights."""
     rng = np.random.default_rng(seed)
     evidence: list[ExpertiseEvidence] = []
     truth: dict[str, int] = {}
@@ -44,8 +44,7 @@ def _fixture(group_count: int, *, seed: int) -> tuple[list[ExpertiseEvidence], d
             correct = basis + rng.normal(0.0, 0.035, dimension)
             secondary = basis + rng.normal(0.0, 0.06, dimension)
 
-            # Four profiles contain human-confirmed evidence. Two exercise the
-            # confidence threshold and its staff-coverage trade-off.
+            # Confirmation is metadata; all retained tags contribute equally.
             if member < 4:
                 evidence.append(
                     ExpertiseEvidence(
@@ -53,7 +52,6 @@ def _fixture(group_count: int, *, seed: int) -> tuple[list[ExpertiseEvidence], d
                         user_id,
                         f"Domain {group} core",
                         correct,
-                        0.45 + member * 0.1,
                         True,
                     )
                 )
@@ -64,7 +62,6 @@ def _fixture(group_count: int, *, seed: int) -> tuple[list[ExpertiseEvidence], d
                         user_id,
                         f"Domain {group} inferred",
                         correct,
-                        0.62 if member == 4 else 0.74,
                         False,
                     )
                 )
@@ -75,7 +72,6 @@ def _fixture(group_count: int, *, seed: int) -> tuple[list[ExpertiseEvidence], d
                     user_id,
                     f"Domain {group} secondary",
                     secondary,
-                    0.82,
                     member % 2 == 0,
                 )
             )
@@ -85,26 +81,25 @@ def _fixture(group_count: int, *, seed: int) -> tuple[list[ExpertiseEvidence], d
                     user_id,
                     f"Noise toward {(group + 1) % group_count}",
                     noisy_basis + rng.normal(0.0, 0.04, dimension),
-                    0.52 + 0.04 * (member % 4),
                     False,
                 )
             )
     # Exercise missing, zero, and inconsistent embeddings without changing truth.
     evidence.extend(
         [
-            ExpertiseEvidence("invalid-none", "invalid-none", "missing", None, 1.0, True),
-            ExpertiseEvidence("invalid-zero", "invalid-zero", "zero", [0.0] * dimension, 1.0, True),
-            ExpertiseEvidence("invalid-dim", "invalid-dim", "legacy", [1.0, 0.0], 1.0, True),
+            ExpertiseEvidence("invalid-none", "invalid-none", "missing", None, True),
+            ExpertiseEvidence("invalid-zero", "invalid-zero", "zero", [0.0] * dimension, True),
+            ExpertiseEvidence("invalid-dim", "invalid-dim", "legacy", [1.0, 0.0], True),
         ]
     )
     return evidence, truth
 
 
-def _evaluate_setting(threshold: float, max_clusters: int, n_init: int) -> dict:
+def _evaluate_setting(max_clusters: int, n_init: int) -> dict:
     scenarios: list[dict] = []
     for group_count, seed in ((3, 1303), (6, 1606)):
         evidence, truth = _fixture(group_count, seed=seed)
-        profiles = build_staff_profiles(evidence, confidence_threshold=threshold)
+        profiles = build_staff_profiles(evidence)
         result = cluster_staff_profiles(
             profiles,
             max_clusters=max_clusters,
@@ -126,7 +121,7 @@ def _evaluate_setting(threshold: float, max_clusters: int, n_init: int) -> dict:
             shuffled = list(evidence)
             random.Random(permutation_seed).shuffle(shuffled)
             repeated = cluster_staff_profiles(
-                build_staff_profiles(shuffled, confidence_threshold=threshold),
+                build_staff_profiles(shuffled),
                 max_clusters=max_clusters,
                 n_init=n_init,
             )
@@ -167,7 +162,6 @@ def _evaluate_setting(threshold: float, max_clusters: int, n_init: int) -> dict:
         + 0.10 * means["permutation_stability"]
     )
     return {
-        "confidence_threshold": threshold,
         "max_clusters": max_clusters,
         "n_init": n_init,
         "selection_score": float(selection_score),
@@ -178,7 +172,7 @@ def _evaluate_setting(threshold: float, max_clusters: int, n_init: int) -> dict:
 
 def _markdown(payload: dict) -> str:
     rows = "\n".join(
-        "| {confidence_threshold:.2f} | {max_clusters} | {n_init} | "
+        "| {max_clusters} | {n_init} | "
         "{mean_metrics[ari]:.4f} | {mean_metrics[silhouette]:.4f} | "
         "{mean_metrics[coverage]:.4f} | {mean_metrics[permutation_stability]:.4f} | "
         "{selection_score:.4f} |".format(**row)
@@ -203,16 +197,14 @@ real profiles and peer documents remain a BENCH-03 requirement.
 
 ARI is agreement with the fixture's known groups. Coverage prevents a setting
 from looking accurate by excluding uncertain staff. Stability is ARI between
-the baseline result and five input permutations. Ties prefer lower threshold,
-smaller cluster cap, then fewer initializations.
+the baseline result and five input permutations. Ties prefer a smaller cluster cap, then fewer initializations.
 
-| tau | K_max | n_init | mean ARI | mean silhouette | coverage | stability | score |
-|---:|---:|---:|---:|---:|---:|---:|---:|
+| K_max | n_init | mean ARI | mean silhouette | coverage | stability | score |
+|---:|---:|---:|---:|---:|---:|---:|
 {rows}
 
 ## Selected parameters
 
-- `tau = {selected['confidence_threshold']}`
 - `K_max = {selected['max_clusters']}`
 - `n_init = {selected['n_init']}`
 - selection score = `{selected['selection_score']:.4f}`
@@ -223,24 +215,20 @@ The companion JSON contains per-scenario metrics for every tested setting.
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--thresholds", default="0.50,0.60,0.70,0.80")
     parser.add_argument("--max-clusters", default="3,4,5,6")
     parser.add_argument("--n-init", default="10,20")
     args = parser.parse_args()
 
-    thresholds = [float(value) for value in args.thresholds.split(",")]
     max_clusters = [int(value) for value in args.max_clusters.split(",")]
     initializations = [int(value) for value in args.n_init.split(",")]
     results = [
-        _evaluate_setting(threshold, cluster_cap, initialization_count)
-        for threshold in thresholds
+        _evaluate_setting(cluster_cap, initialization_count)
         for cluster_cap in max_clusters
         for initialization_count in initializations
     ]
     results.sort(
         key=lambda row: (
             -row["selection_score"],
-            row["confidence_threshold"],
             row["max_clusters"],
             row["n_init"],
         )
@@ -260,7 +248,7 @@ def main() -> None:
     print(f"Wrote {json_path}")
     print(f"Wrote {markdown_path}")
     print(
-        "Selected: tau={confidence_threshold}, K_max={max_clusters}, "
+        "Selected: K_max={max_clusters}, "
         "n_init={n_init}, score={selection_score:.4f}".format(**results[0])
     )
 

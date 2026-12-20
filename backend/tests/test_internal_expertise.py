@@ -21,7 +21,6 @@ def _evidence(
     tag: str,
     vector: list[float] | None,
     *,
-    confidence: float,
     validated: bool,
 ) -> ExpertiseEvidence:
     return ExpertiseEvidence(
@@ -29,50 +28,47 @@ def _evidence(
         user_label=user,
         tag_label=tag,
         embedding=vector,
-        confidence=confidence,
         validated=validated,
     )
 
 
-def test_staff_vector_uses_full_validated_and_confidence_ai_weights() -> None:
+def test_staff_vector_uses_equal_weights_for_confirmed_and_generated_tags() -> None:
     profiles = build_staff_profiles(
         [
-            _evidence("u1", "Validated", [1.0, 0.0], confidence=0.1, validated=True),
-            _evidence("u1", "Inferred", [0.0, 1.0], confidence=0.7, validated=False),
+            _evidence("u1", "Validated", [1.0, 0.0], validated=True),
+            _evidence("u1", "Inferred", [0.0, 1.0], validated=False),
         ],
-        confidence_threshold=0.7,
     )
 
     assert len(profiles) == 1
-    expected = np.asarray([1.0, 0.7])
+    expected = np.asarray([1.0, 1.0])
     expected /= np.linalg.norm(expected)
     assert np.allclose(profiles[0].vector, expected)
-    assert profiles[0].tag_weights == (("Validated", 1.0), ("Inferred", 0.7))
+    assert profiles[0].tag_weights == (("Inferred", 1.0), ("Validated", 1.0))
 
 
-def test_staff_vector_filters_low_confidence_and_invalid_embeddings() -> None:
+def test_staff_vector_includes_generated_tags_and_filters_invalid_embeddings() -> None:
     profiles = build_staff_profiles(
         [
-            _evidence("u1", "Keep", [1.0, 0.0], confidence=0.7, validated=False),
-            _evidence("u1", "Below", [0.0, 1.0], confidence=0.69, validated=False),
-            _evidence("u1", "Missing", None, confidence=1.0, validated=True),
-            _evidence("u1", "Zero", [0.0, 0.0], confidence=1.0, validated=True),
-            _evidence("u2", "Legacy dimension", [1.0, 0.0, 0.0], confidence=1.0, validated=True),
+            _evidence("u1", "Keep", [1.0, 0.0], validated=False),
+            _evidence("u1", "Below", [0.0, 1.0], validated=False),
+            _evidence("u1", "Missing", None, validated=True),
+            _evidence("u1", "Zero", [0.0, 0.0], validated=True),
+            _evidence("u2", "Legacy dimension", [1.0, 0.0, 0.0], validated=True),
         ],
-        confidence_threshold=0.7,
     )
 
     assert [profile.user_id for profile in profiles] == ["u1"]
-    assert profiles[0].tag_weights == (("Keep", 0.7),)
-    assert np.allclose(profiles[0].vector, [1.0, 0.0])
+    assert profiles[0].tag_weights == (("Below", 1.0), ("Keep", 1.0))
+    assert np.allclose(profiles[0].vector, np.asarray([1.0, 1.0]) / np.sqrt(2))
 
 
 def test_empty_or_insufficient_staff_data_produces_no_clusters() -> None:
     assert build_staff_profiles([]) == []
     two_profiles = build_staff_profiles(
         [
-            _evidence("u1", "Alpha", [1.0, 0.0], confidence=1.0, validated=True),
-            _evidence("u2", "Beta", [0.0, 1.0], confidence=1.0, validated=True),
+            _evidence("u1", "Alpha", [1.0, 0.0], validated=True),
+            _evidence("u2", "Beta", [0.0, 1.0], validated=True),
         ]
     )
     result = cluster_staff_profiles(two_profiles)
@@ -84,7 +80,7 @@ def test_empty_or_insufficient_staff_data_produces_no_clusters() -> None:
 def test_shared_vocabulary_produces_one_observation_per_staff() -> None:
     profiles = build_staff_profiles(
         [
-            _evidence(f"u{index}", "Shared AI", [1.0, 0.0], confidence=1.0, validated=True)
+            _evidence(f"u{index}", "Shared AI", [1.0, 0.0], validated=True)
             for index in range(5)
         ]
     )
@@ -95,10 +91,10 @@ def test_shared_vocabulary_produces_one_observation_per_staff() -> None:
 
 def test_input_permutation_preserves_user_vector_and_cluster_alignment() -> None:
     evidence = [
-        _evidence(f"a{index}", "Alpha", [1.0, 0.01 * index], confidence=1.0, validated=True)
+        _evidence(f"a{index}", "Alpha", [1.0, 0.01 * index], validated=True)
         for index in range(3)
     ] + [
-        _evidence(f"b{index}", "Beta", [0.01 * index, 1.0], confidence=1.0, validated=True)
+        _evidence(f"b{index}", "Beta", [0.01 * index, 1.0], validated=True)
         for index in range(3)
     ]
     baseline_profiles = build_staff_profiles(evidence)
@@ -118,9 +114,9 @@ def test_input_permutation_preserves_user_vector_and_cluster_alignment() -> None
 
 def test_internal_overview_reports_exact_staff_membership() -> None:
     profiles = tuple(build_staff_profiles([
-        _evidence("u1", "AI", [1.0, 0.0], confidence=1.0, validated=True),
-        _evidence("u2", "Vision", [0.9, 0.1], confidence=0.8, validated=False),
-        _evidence("u3", "Security", [0.0, 1.0], confidence=1.0, validated=True),
+        _evidence("u1", "AI", [1.0, 0.0], validated=True),
+        _evidence("u2", "Vision", [0.9, 0.1], validated=False),
+        _evidence("u3", "Security", [0.0, 1.0], validated=True),
     ]))
     dataset = InternalExpertiseDataset(
         profiles=profiles,
@@ -166,18 +162,18 @@ def test_dashboard_keeps_specific_tags_separate_from_shared_parent() -> None:
     from app.services.internal_expertise import load_internal_expertise
 
     user = SimpleNamespace(full_name="Example Staff", department="Computing")
-    def link(label, confidence=0.9):
-        return SimpleNamespace(user_id="u1", user=user, confidence=confidence,
+    def link(label):
+        return SimpleNamespace(user_id="u1", user=user,
             validated=False, tag=SimpleNamespace(canonical_label=label,
                 parent_label="Software Engineering", embedding=[1.0, 0.0]))
     links = [link("Software Testing"), link("Requirements Engineering"),
-             link("Software Testing"), link("Unconfirmed Topic", 0.2)]
+             link("Software Testing"), link("Unconfirmed Topic")]
     session = SimpleNamespace(execute=AsyncMock(side_effect=[
         SimpleNamespace(one=lambda: (1, 1)),
         SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: links)),
     ]))
     dataset = asyncio.run(load_internal_expertise(session, include_clusters=False))
     result = summarize_internal_expertise(dataset)
-    assert [area["label"] for area in result["areas"]] == ["Requirements Engineering", "Software Testing"]
+    assert [area["label"] for area in result["areas"]] == ["Requirements Engineering", "Software Testing", "Unconfirmed Topic"]
     assert all(area["staff_count"] == 1 for area in result["areas"])
     assert all(area["departments"][0]["staff_names"] == ["Example Staff"] for area in result["areas"])

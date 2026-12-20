@@ -585,7 +585,7 @@ def test_legacy_embeddings_and_user_tags_do_not_prove_abstract_completion(flow):
             session.add(tag)
             await session.flush()
             session.add(UserExpertiseTag(user_id=flow.user_id, tag_id=tag.id,
-                        confidence=0.9, source="ai", validated=False))
+                        source="ai", validated=False))
             await session.commit()
     asyncio.run(legacy_data())
     assert not next(p for p in flow.publications() if p["id"] == str(flow.ids[0]))["nlp_processed"]

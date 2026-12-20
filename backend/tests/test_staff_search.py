@@ -176,17 +176,14 @@ def test_profile_expertise_is_ordered_for_strategic_review() -> None:
     links = [
         SimpleNamespace(
             validated=False,
-            confidence=0.99,
             tag=SimpleNamespace(canonical_label="Unvalidated high score"),
         ),
         SimpleNamespace(
             validated=True,
-            confidence=0.70,
             tag=SimpleNamespace(canonical_label="Validated lower score"),
         ),
         SimpleNamespace(
             validated=True,
-            confidence=0.90,
             tag=SimpleNamespace(canonical_label="Validated primary"),
         ),
     ]
@@ -196,8 +193,8 @@ def test_profile_expertise_is_ordered_for_strategic_review() -> None:
     )
 
     assert [link.tag.canonical_label for link in ordered] == [
-        "Validated primary",
         "Validated lower score",
+        "Validated primary",
         "Unvalidated high score",
     ]
 

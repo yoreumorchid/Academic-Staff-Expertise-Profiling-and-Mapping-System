@@ -95,7 +95,7 @@ def test_two_users_share_one_canonical_tag_without_failed_save(concurrent_flow, 
     label = f"Concurrent topic {flow.user_id}"
     labels = [label, label.upper() if case_variant else label]
     flow.normalization.return_value = [NormalizedTag(canonical_label=label,
-        parent_label="Synthetic parent", domain="Synthetic domain", confidence=0.8)]
+        parent_label="Synthetic parent", domain="Synthetic domain")]
     jobs = [start_worker(flow, uid, paper) if writer == "worker" else None
             for uid, paper, writer in zip((flow.user_id, flow.other_id), (flow.ids[0], flow.second_paper), writers)]
     first_embedding, release, second_embedding, second_entered = Event(), Event(), Event(), Event()

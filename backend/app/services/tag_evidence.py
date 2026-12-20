@@ -54,7 +54,7 @@ async def load_tag_evidence(
         current = (nlp_is_current(abstract)
                    and evidence.abstract_fingerprint == abstract_fingerprint(abstract.abstract_text))
         common = dict(source_phrases=evidence.source_phrases, excerpts=evidence.excerpts,
-                      confidence=evidence.confidence, is_current=current)
+                      is_current=current)
         result.publications.setdefault(publication.id, []).append(PublicationTagOut(
             tag=ExpertiseTagOut.model_validate(tag), in_profile=link_id is not None, **common,
         ))
@@ -100,13 +100,12 @@ async def replace_publication_evidence(
                 evidence = PublicationTagEvidence(
                     publication_id=result.publication_id, tag_id=tag.id,
                     abstract_fingerprint=abstract_fingerprint(by_id[result.publication_id].abstract.abstract_text),
-                    source_phrases=[], excerpts=[], confidence=0.0,
+                    source_phrases=[], excerpts=[],
                     processing_metadata=metadata,
                 )
                 merged[tag.id] = evidence
             evidence.source_phrases = list(dict.fromkeys(evidence.source_phrases + payload.source_phrases))
             evidence.excerpts = list(dict.fromkeys(evidence.excerpts + [payload.evidence_excerpt]))
-            evidence.confidence = max(evidence.confidence, payload.confidence)
         session.add_all(merged.values())
     await session.flush()
     if old_tag_ids:
@@ -118,16 +117,3 @@ async def replace_publication_evidence(
             UserExpertiseTag.tag_id.not_in(still_supported),
             UserExpertiseTag.source == "ai", UserExpertiseTag.validated.is_(False),
         ))
-    touched = old_tag_ids | {tag.id for tag in by_label.values()}
-    if touched:
-        # Keep the existing max-confidence interpretation, now over all known
-        # supporting papers rather than whichever normalization batch came first.
-        maximum = (select(func.max(PublicationTagEvidence.confidence)).join(Publication)
-                   .where(Publication.user_id == user_id)
-                   .where(PublicationTagEvidence.tag_id == UserExpertiseTag.tag_id)
-                   .correlate(UserExpertiseTag).scalar_subquery())
-        await session.execute(update(UserExpertiseTag).where(
-            UserExpertiseTag.user_id == user_id, UserExpertiseTag.tag_id.in_(touched),
-            UserExpertiseTag.source == "ai", UserExpertiseTag.validated.is_(False),
-            maximum.is_not(None),
-        ).values(confidence=maximum))

@@ -589,9 +589,6 @@ function ExpertiseOverview({ expertise }: { expertise: UserExpertiseTag[] }) {
               <div className="text-body font-signature text-text-primary">
                 {item.tag.canonical_label}
               </div>
-              <div className="mt-0.5 text-label text-text-quaternary">
-                {(item.confidence * 100).toFixed(0)}% profile confidence
-              </div>
             </div>
             {item.validated && (
               <span className="rounded-full border border-status-green/30 bg-white px-2 py-1 text-label font-signature text-status-emerald">

@@ -292,7 +292,6 @@ class UserExpertiseTag(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     tag_id: Mapped[UUID] = mapped_column(
         ForeignKey("expertise_tags.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     source: Mapped[str] = mapped_column(String(32), nullable=False, default="ai")
     validated: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
@@ -316,7 +315,6 @@ class PublicationTagEvidence(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     abstract_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
     source_phrases: Mapped[List[str]] = mapped_column(ARRAY(Text), nullable=False)
     excerpts: Mapped[List[str]] = mapped_column(ARRAY(Text), nullable=False)
-    confidence: Mapped[float] = mapped_column(Float, nullable=False)
     processing_metadata: Mapped[Dict[str, Any]] = mapped_column(JSONB, nullable=False)
 
 

@@ -14,7 +14,6 @@ from sqlalchemy.orm import selectinload
 from app.db.models import AccountStatus, User, UserExpertiseTag, UserRole
 
 
-DEFAULT_CONFIDENCE_THRESHOLD = 0.70
 DEFAULT_MAX_CLUSTERS = 6
 DEFAULT_KMEANS_N_INIT = 10
 DEFAULT_RANDOM_STATE = 42
@@ -28,7 +27,6 @@ class ExpertiseEvidence:
     user_label: str
     tag_label: str
     embedding: Sequence[float] | None
-    confidence: float
     validated: bool
 
 
@@ -66,24 +64,18 @@ class InternalExpertiseDataset:
 
 def build_staff_profiles(
     evidence: Iterable[ExpertiseEvidence],
-    *,
-    confidence_threshold: float = DEFAULT_CONFIDENCE_THRESHOLD,
 ) -> list[StaffExpertiseProfile]:
-    """Build one weighted, L2-normalized vector per staff member.
+    """Build one L2-normalized staff vector using equal tag weights.
 
-    Validated links receive full weight. Unvalidated links must meet the
-    threshold and are weighted by their clamped confidence. Invalid, zero, and
-    minority-dimension embeddings are omitted so vector rows stay aligned.
+    Invalid, zero and minority-dimension embeddings are omitted. Confirmation
+    remains a review state and does not change the contribution of a tag.
     """
     usable: list[tuple[ExpertiseEvidence, np.ndarray, float]] = []
     dimension_counts: Counter[int] = Counter()
 
     for item in evidence:
-        confidence = min(1.0, max(0.0, float(item.confidence or 0.0)))
-        if not item.validated and confidence < confidence_threshold:
-            continue
-        weight = 1.0 if item.validated else confidence
-        if weight <= 0.0 or item.embedding is None:
+        weight = 1.0
+        if item.embedding is None:
             continue
         try:
             vector = np.asarray(item.embedding, dtype=float)
@@ -252,18 +244,13 @@ async def load_internal_expertise(
     links = list((await session.execute(stmt)).scalars().all())
     area_sets: dict[Hashable, set[str]] = defaultdict(set)
     for link in links:
-        confidence = min(1.0, max(0.0, float(link.confidence or 0.0)))
-        if link.validated or confidence >= DEFAULT_CONFIDENCE_THRESHOLD:
-            area_sets[link.user_id].add(
-                link.tag.canonical_label
-            )
+        area_sets[link.user_id].add(link.tag.canonical_label)
     evidence = [
         ExpertiseEvidence(
             user_id=link.user_id,
             user_label=link.user.full_name,
             tag_label=link.tag.canonical_label,
             embedding=link.tag.embedding,
-            confidence=link.confidence,
             validated=link.validated,
         )
         for link in links
@@ -337,8 +324,7 @@ def summarize_internal_expertise(dataset: InternalExpertiseDataset) -> dict[str,
         "areas": areas[:12],
         "methodology": {
             "observation_unit": "unique active staff profiles linked to each canonical expertise tag",
-            "inclusion_rule": "validated tags or generated tags meeting the confidence threshold",
-            "confidence_threshold": DEFAULT_CONFIDENCE_THRESHOLD,
+            "inclusion_rule": "all retained expertise tags; each tag has equal weight",
             "interpretation": (
                 "Coverage indicates where expertise is shared; it is not a staff performance "
                 "ranking or proof that less common areas are unimportant."

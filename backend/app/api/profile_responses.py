@@ -26,7 +26,6 @@ def expertise_link_to_out(link: UserExpertiseTag, publications: list[TagPublicat
     return UserExpertiseTagOut(
         id=link.id,
         tag=ExpertiseTagOut.model_validate(link.tag),
-        confidence=link.confidence,
         source=link.source,
         validated=link.validated,
         publications=publications or [],

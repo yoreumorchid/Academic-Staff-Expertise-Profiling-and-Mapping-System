@@ -341,7 +341,6 @@ class TagPublicationOut(BaseModel):
     publication_year: Optional[int]
     source_phrases: List[str]
     excerpts: List[str]
-    confidence: float
     is_current: bool
 
 
@@ -349,7 +348,6 @@ class PublicationTagOut(BaseModel):
     tag: ExpertiseTagOut
     source_phrases: List[str]
     excerpts: List[str]
-    confidence: float
     is_current: bool
     in_profile: bool
 
@@ -357,7 +355,6 @@ class PublicationTagOut(BaseModel):
 class UserExpertiseTagOut(_ORM):
     id: UUID
     tag: ExpertiseTagOut
-    confidence: float
     source: str
     validated: bool
     publications: List[TagPublicationOut] = Field(default_factory=list)
@@ -575,7 +572,6 @@ class InternalExpertiseArea(BaseModel):
 class InternalExpertiseMethodology(BaseModel):
     observation_unit: str
     inclusion_rule: str
-    confidence_threshold: float
     interpretation: str
 
 

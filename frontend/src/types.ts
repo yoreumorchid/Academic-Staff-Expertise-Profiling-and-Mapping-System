@@ -57,7 +57,6 @@ export interface TagPublication {
   publication_year: number | null;
   source_phrases: string[];
   excerpts: string[];
-  confidence: number;
   is_current: boolean;
 }
 
@@ -65,7 +64,6 @@ export interface PublicationTag {
   tag: ExpertiseTag;
   source_phrases: string[];
   excerpts: string[];
-  confidence: number;
   is_current: boolean;
   in_profile: boolean;
 }
@@ -73,7 +71,6 @@ export interface PublicationTag {
 export interface UserExpertiseTag {
   id: string;
   tag: ExpertiseTag;
-  confidence: number;
   source: string;
   validated: boolean;
   publications: TagPublication[];
@@ -232,7 +229,6 @@ export interface InternalExpertiseOverview {
   methodology: {
     observation_unit: string;
     inclusion_rule: string;
-    confidence_threshold: number;
     interpretation: string;
   };
 }

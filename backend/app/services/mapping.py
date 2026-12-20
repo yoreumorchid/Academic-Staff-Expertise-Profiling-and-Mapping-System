@@ -118,15 +118,15 @@ class MappingService:
             spec.embedding = await embed_text(spec.raw_text)
             await self._session.flush()
 
-        # Pull every (user, tag, confidence) triple plus the tag embedding.
-        triples = await self._load_user_tag_triples()
-        if not triples:
+        # Pull every (user, tag) link with its embedding.
+        links = await self._load_user_tag_links()
+        if not links:
             raise ValidationFailure(
                 "No processed expertise profiles exist. Run a sync first.",
             )
 
-        cosine_scores = self._cosine_against_users(spec.embedding, triples)
-        spreading_scores = self._spreading_activation(spec.embedding, triples)
+        cosine_scores = self._cosine_against_users(spec.embedding, links)
+        spreading_scores = self._spreading_activation(spec.embedding, links)
 
         combined: Dict[UUID, float] = {}
         for user_id in set(cosine_scores) | set(spreading_scores):
@@ -254,36 +254,35 @@ class MappingService:
             raise NotFoundError("Report not found.")
         return report
 
-    async def _load_user_tag_triples(
+    async def _load_user_tag_links(
         self,
-    ) -> List[Tuple[UUID, ExpertiseTag, float]]:
+    ) -> List[Tuple[UUID, ExpertiseTag]]:
         stmt = select(UserExpertiseTag).options(selectinload(UserExpertiseTag.tag))
         rows = (await self._session.execute(stmt)).scalars().all()
-        result: List[Tuple[UUID, ExpertiseTag, float]] = []
+        result: List[Tuple[UUID, ExpertiseTag]] = []
         for link in rows:
             if link.tag.embedding:
-                result.append((link.user_id, link.tag, float(link.confidence or 0.5)))
+                result.append((link.user_id, link.tag))
         return result
 
     # ------------------------------------------------------------------ Scoring
     @staticmethod
     def _cosine_against_users(
         spec_vector: Sequence[float],
-        triples: List[Tuple[UUID, ExpertiseTag, float]],
+        links: List[Tuple[UUID, ExpertiseTag]],
     ) -> Dict[UUID, float]:
-        """Best-of-tag cosine similarity per user, weighted by confidence."""
+        """Best-of-tag cosine similarity per user, with equal tag weights."""
         scores: Dict[UUID, float] = defaultdict(float)
-        for user_id, tag, confidence in triples:
+        for user_id, tag in links:
             sim = cosine_similarity(spec_vector, tag.embedding or [])
-            weighted = sim * (0.5 + 0.5 * confidence)
-            if weighted > scores[user_id]:
-                scores[user_id] = weighted
+            if sim > scores[user_id]:
+                scores[user_id] = sim
         return dict(scores)
 
     @staticmethod
     def _spreading_activation(
         spec_vector: Sequence[float],
-        triples: List[Tuple[UUID, ExpertiseTag, float]],
+        links: List[Tuple[UUID, ExpertiseTag]],
     ) -> Dict[UUID, float]:
         """One-hop spreading activation across the tag co-occurrence graph.
 
@@ -297,7 +296,7 @@ class MappingService:
         # Tag-level direct activation.
         tag_activation: Dict[UUID, float] = {}
         tag_index: Dict[UUID, ExpertiseTag] = {}
-        for _, tag, _ in triples:
+        for _, tag in links:
             if tag.id in tag_activation:
                 continue
             tag_index[tag.id] = tag
@@ -308,7 +307,7 @@ class MappingService:
         # Build user -> tags map and tag -> users map for one-hop spread.
         user_tags: Dict[UUID, List[UUID]] = defaultdict(list)
         tag_users: Dict[UUID, List[UUID]] = defaultdict(list)
-        for user_id, tag, _ in triples:
+        for user_id, tag in links:
             user_tags[user_id].append(tag.id)
             tag_users[tag.id].append(user_id)
 

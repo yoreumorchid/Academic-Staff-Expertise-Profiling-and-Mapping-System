@@ -613,7 +613,6 @@ class HarvestService:
                 UserExpertiseTag(
                     user_id=user.id,
                     tag_id=tag.id,
-                    confidence=float(tag_payload.confidence or 0.0),
                     source="ai",
                     validated=False,
                 )

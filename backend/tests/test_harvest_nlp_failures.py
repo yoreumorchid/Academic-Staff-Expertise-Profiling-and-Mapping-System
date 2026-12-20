@@ -23,7 +23,7 @@ def test_extraction_failure_is_not_skipped(monkeypatch):
 def test_later_normalization_batch_failure_is_not_partial_success(monkeypatch, status_code):
     error = ExternalServiceError("LLM unavailable", details={"status_code": status_code})
     normalize = AsyncMock(side_effect=[
-        [NormalizedTag(canonical_label="Machine Learning", confidence=0.9)], error,
+        [NormalizedTag(canonical_label="Machine Learning")], error,
     ])
     monkeypatch.setattr(harvest, "normalize_keywords", normalize)
     with pytest.raises(ExternalServiceError) as failure:
@@ -45,6 +45,6 @@ def test_incomplete_tag_embeddings_are_not_success(monkeypatch, vectors):
     with pytest.raises(ExternalServiceError, match="incomplete vectors"):
         asyncio.run(HarvestService(session)._persist_tags(
             SimpleNamespace(id=None),
-            [NormalizedTag(canonical_label="Machine Learning", confidence=0.9)],
+            [NormalizedTag(canonical_label="Machine Learning")],
         ))
     session.flush.assert_not_awaited()
