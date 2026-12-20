@@ -13,8 +13,8 @@ const STAGE_MESSAGES: Record<SyncProgressStage, string> = {
   normalizing_tags: "Organizing the identified expertise areas…",
   saving_results: "Saving publication and expertise updates…",
   finalizing: "Finishing the expertise profile update…",
-  completed: "Profile update completed.",
-  failed: "Profile update could not be completed.",
+  completed: "Publication and expertise sync completed.",
+  failed: "Publication and expertise sync could not be completed.",
 };
 
 export function SyncStatusGuard() {
@@ -130,21 +130,21 @@ export function SyncStatusGuard() {
           <>
             <h2 className="text-heading-3 font-announce">
               {completedJob.status === "failed"
-                ? "Profile update could not be completed"
+                ? "Publication and expertise sync failed"
                 : completedJob.status === "no_new_data"
                   ? completedJob.abstracts_pending > 0 ? "No change in this update" : "The expertise profile is up to date"
-                  : "Profile update completed"}
+                  : "Publication and expertise sync completed"}
             </h2>
             <p className="mt-3 text-body text-text-secondary">
               {completedJob.status === "failed"
-                ? completedJob.error_message ?? "The profile update could not be completed."
+                ? completedJob.error_message ?? "Publication and expertise sync could not be completed."
                 : completedJob.status === "no_new_data"
                   ? "No unprocessed abstracts or new publications in this update."
-                  : `${completedJob.abstracts_processed} abstract(s) processed. ${completedJob.publications_added} publication(s) and ${completedJob.tags_added} expertise tag(s) added.`}
+                  : `${completedJob.abstracts_processed} abstract(s) processed; ${completedJob.publications_added} publication(s) and ${completedJob.tags_added} expertise tag(s) added.`}
             </p>
             {completedJob.status !== "failed" && completedJob.abstracts_pending > 0 && (
               <p className="mt-2 text-small text-text-secondary">
-                {completedJob.abstracts_pending} abstract(s) awaiting AI processing. Run Sync to continue.
+                {completedJob.abstracts_pending} abstract(s) pending.<br />Select Generate Expertise Tags in Publications &amp; Abstracts to continue.
               </p>
             )}
             <button
@@ -166,8 +166,7 @@ export function SyncStatusGuard() {
                 : STAGE_MESSAGES[progressStage]}
             </p>
             <p className="mt-2 text-small text-text-tertiary">
-              Update progress is saved automatically. You can refresh this page
-              without interrupting the update.
+              Progress is saved automatically when you refresh.
             </p>
           </>
         )}

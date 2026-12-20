@@ -230,11 +230,11 @@ export function GlobalBenchmarkingPage() {
       return;
     }
     if (peerFiles.some((file) => file.size > 10 * 1024 * 1024)) {
-      setError("Each peer curriculum file must not exceed 10 MiB.");
+      setError("Each peer curriculum file must not exceed 10 MB.");
       return;
     }
     if (peerFiles.reduce((total, file) => total + file.size, 0) > 25 * 1024 * 1024) {
-      setError("The total Peer upload must not exceed 25 MiB.");
+      setError("The total Peer upload must not exceed 25 MB.");
       return;
     }
     setActiveOperation("peer_preview");

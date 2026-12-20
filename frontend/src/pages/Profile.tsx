@@ -77,10 +77,10 @@ export function ProfileOverviewPage() {
     const reload = (event: Event) => {
       const job = (event as CustomEvent<SyncJob>).detail;
       if (job?.status === "no_new_data") {
-        setInfo("Profile update completed. Your expertise profile is already up to date.");
+        setInfo("Publications and expertise are up to date.");
       } else if (job?.status === "succeeded") {
         setInfo(
-          `Profile update completed: ${job.publications_added} publication(s) and ${job.tags_added} expertise area(s) added.`,
+          `Sync completed: ${job.publications_added} publication(s) and ${job.tags_added} expertise tag(s) added.`,
         );
       }
       void loadAll();
@@ -99,11 +99,11 @@ export function ProfileOverviewPage() {
       const submission = await submitSync();
       setInfo(
         submission.alreadyActive
-          ? "This profile is already being updated. Current progress is now shown."
-          : "Profile update started. Progress will be shown here.",
+          ? "Publication and expertise sync is already in progress."
+          : "Publication and expertise sync started.",
       );
     } catch (err) {
-      setError(extractApiError(err, "Could not start the profile update."));
+      setError(extractApiError(err, "Could not start publication sync."));
     } finally {
       setBusy(false);
     }
@@ -136,10 +136,10 @@ export function ProfileOverviewPage() {
             disabled={busy || Boolean(activeSyncJobId) || !user.orcid_id}
           >
             {activeSyncJobId
-              ? "Update in progress…"
+              ? "Sync in progress…"
               : busy
-                ? "Starting update…"
-                : "Update My Profile"}
+                ? "Starting synchronization…"
+                : "Sync Publications & Expertise"}
           </button>
           {!user.orcid_id && <p className="text-caption text-text-tertiary">ORCID required</p>}
           </div>
@@ -161,7 +161,7 @@ export function ProfileOverviewPage() {
         </h2>      {isAcademic && <div className="space-y-1 text-right">
           {lastSuccessfulJob?.finished_at && (
             <p className="text-caption text-text-tertiary">
-              Last successful check: <time dateTime={lastSuccessfulJob.finished_at}>{new Date(lastSuccessfulJob.finished_at).toLocaleString()}</time>
+              Last successful sync: <time dateTime={lastSuccessfulJob.finished_at}>{new Date(lastSuccessfulJob.finished_at).toLocaleString()}</time>
               {lastSuccessfulJob.status === "no_new_data" && <span className="mt-1 block">No new publications</span>}
             </p>
           )}
@@ -203,8 +203,8 @@ export function ProfileOverviewPage() {
       {isAcademic && (
         <>
           <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <Stat label="Expertise tags" value={profile?.expertise.length ?? 0} />
-            <Stat label="Validated" value={validatedCount} />
+            <Stat label="Total Expertise Tags" value={profile?.expertise.length ?? 0} />
+            <Stat label="Confirmed Tags" value={validatedCount} />
             <Stat label="Publications" value={profile?.publications.length ?? 0} />
           </section>
 
@@ -234,7 +234,7 @@ export function ProfileOverviewPage() {
                 )}
               </>
             ) : (
-              <EmptyState text="No expertise tags yet. Update your profile to add them." />
+              <EmptyState text="Sync publications to generate expertise tags." />
             )}
           </section>
 
@@ -257,43 +257,44 @@ export function ProfileOverviewPage() {
                 ))}
               </ul>
             ) : (
-              <EmptyState text="No publications are available yet. Update your profile first." />
+              <EmptyState text="Sync publications to get started." />
             )}
           </section>
 
           <section className="card">
             <h2 className="mb-4 text-heading-3 font-announce text-text-primary">
-              Recent Profile Updates
+              Recent Publication &amp; Expertise Syncs
             </h2>
             {jobs.length === 0 ? (
-              <EmptyState text="No profile updates have been recorded yet." />
+              <EmptyState text="No sync history yet." />
             ) : (
+              <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-border-secondary text-small">
                 <thead className="text-caption capitalize tracking-wide text-text-quaternary">
                   <tr>
-                    <th className="px-2 py-2 text-left font-signature">Started By</th>
-                    <th className="px-2 py-2 text-left font-signature">Status</th>
-                    <th className="px-2 py-2 text-right font-signature">Publications</th>
-                    <th className="px-2 py-2 text-right font-signature">Tags</th>
-                    <th className="pl-8 pr-4 py-3 text-left font-signature">Finished Time</th>
+                    <th scope="col" className="px-4 py-3 text-left font-bold">Started By</th>
+                    <th scope="col" className="px-4 py-3 text-left font-bold">Status</th>
+                    <th scope="col" className="px-4 py-3 text-right font-bold">Publications</th>
+                    <th scope="col" className="px-4 py-3 text-right font-bold">Tags</th>
+                    <th scope="col" className="px-4 py-3 text-left font-bold">Finished Time</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-secondary">
                   {jobs.slice(0, 10).map((j) => (
                     <tr key={j.id}>
-                      <td className="px-2 py-2 text-text-secondary">
+                      <td className="px-4 py-3 text-text-secondary">
                         {SYNC_TRIGGER_LABELS[j.trigger]}
                       </td>
-                      <td className="px-2 py-2">
+                      <td className="px-4 py-3 whitespace-nowrap">
                         <span className={`inline-flex rounded-full px-3 py-1 text-caption font-semibold ${j.status === "failed" ? "bg-red-100 text-red-800" : j.status === "succeeded" ? "bg-green-100 text-green-800" : j.status === "no_new_data" ? "bg-slate-100 text-slate-700" : j.status === "running" ? "bg-blue-100 text-blue-800" : "bg-amber-100 text-amber-800"}`}>{{ queued: "Queued", running: "Updating", succeeded: "New Data Added", no_new_data: "No New Data", failed: "Failed" }[j.status]}</span>
                       </td>
-                      <td className="px-2 py-2 text-right text-text-secondary">
+                      <td className="px-4 py-3 text-right text-text-secondary">
                         {j.publications_added}
                       </td>
-                      <td className="px-2 py-2 text-right text-text-secondary">
+                      <td className="px-4 py-3 text-right text-text-secondary">
                         {j.tags_added}
                       </td>
-                      <td className="pl-8 pr-4 py-3 whitespace-nowrap text-text-tertiary">
+                      <td className="px-4 py-3 whitespace-nowrap text-text-tertiary">
                         {j.finished_at
                           ? new Date(j.finished_at).toLocaleString()
                           : "—"}
@@ -302,6 +303,7 @@ export function ProfileOverviewPage() {
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </section>
         </>
@@ -344,7 +346,7 @@ export function Stat({ label, value }: { label: string; value: number | string }
 }
 
 export function EmptyState({ text }: { text: string }) {
-  return <p className="text-small text-text-tertiary">{text}</p>;
+  return <p className="whitespace-pre-line text-small text-text-tertiary">{text.replace(/([.!?])\s+(?=[A-Z])/g, "$1\n")}</p>;
 }
 
 export function Banner({
@@ -362,6 +364,7 @@ export function Banner({
       : "border-brand-green/40 text-brand-green";
   return (
     <div
+      role={kind === "error" ? "alert" : "status"}
       className={`rounded-comfy border bg-bg-surface p-3 text-caption ${tone}`}
     >
       {children}

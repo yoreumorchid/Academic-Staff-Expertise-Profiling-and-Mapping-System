@@ -9,7 +9,7 @@ function shortLabel(label: string): string {
 
 function StaffNames({ names }: { names: string[] }) {
   const [expanded, setExpanded] = useState(false);
-  return <><ul className="space-y-1.5">{(expanded ? names : names.slice(0, 3)).map((name, index) => <li key={`${name}-${index}`} className="text-small text-text-secondary">{name}</li>)}</ul>
+  return <><ul className="space-y-2">{(expanded ? names : names.slice(0, 3)).map((name, index) => <li key={`${name}-${index}`} className="text-small leading-snug text-text-secondary">{name}</li>)}</ul>
     {names.length > 3 && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="mt-2 text-caption font-semibold text-brand-green">{expanded ? "Show Less" : `Show ${names.length - 3} More`}</button>}</>;
 }
 
@@ -100,11 +100,11 @@ function ExpertiseStaffTable({ overview }: { overview: InternalExpertiseOverview
   const areas = overview.areas;
   const departments = [...new Set(areas.flatMap(area => area.departments.map(department => department.name)))].sort();
   return (      <section className="card text-small text-text-secondary">
-        <h4 className="text-heading-3 font-announce">Staff By Expertise And Department</h4>
+        <h4 className="text-heading-3 font-announce">Staff Expertise Overview</h4>
         <div className="mt-5 overflow-x-auto">
-          <table className="min-w-full text-left [&_th]:p-3 [&_td]:p-3 [&_tbody_tr]:border-b [&_tbody_tr]:border-border-secondary">
-            <thead><tr><th className="p-2">Expertise Area</th>{departments.map((name) => <th className="p-2" key={name}>{name}</th>)}</tr></thead>
-            <tbody>{areas.map((area) => <tr key={area.label} className="align-top"><th scope="row" className="p-2 font-normal">{area.label}</th>{departments.map((name) => <td className="min-w-44" key={name}>{area.departments.find(department => department.name === name) ? <StaffNames names={area.departments.find(department => department.name === name)!.staff_names} /> : <span className="text-text-quaternary" aria-label="No staff">—</span>}</td>)}</tr>)}</tbody>
+          <table className="min-w-full text-left [&_th]:p-4 [&_td]:p-4 [&_tbody_tr]:border-b [&_tbody_tr]:border-border-secondary">
+            <thead><tr><th scope="col" className="sticky left-0 z-10 min-w-52 border-r border-border-primary">Expertise Area</th>{departments.map((name) => <th scope="col" className="min-w-52" key={name}>{name}</th>)}</tr></thead>
+            <tbody>{areas.map((area) => <tr key={area.label} className="align-top"><th scope="row" className="sticky left-0 border-r border-border-secondary bg-slate-50 font-semibold text-slate-800">{area.label}</th>{departments.map((name) => <td className="min-w-52" key={name}>{area.departments.find(department => department.name === name) ? <StaffNames names={area.departments.find(department => department.name === name)!.staff_names} /> : <span className="text-text-quaternary" aria-label="No staff">—</span>}</td>)}</tr>)}</tbody>
           </table>
         </div>
       </section>);
@@ -143,7 +143,7 @@ export function InternalExpertisePanel(_props: { embedded?: boolean }) {
         </div>
         <div className="card flex items-center justify-between gap-4">
           <dt className="flex items-center gap-2 text-small font-semibold text-text-secondary">
-            Total Expertise Tags
+            Total Expertise Areas
 
           </dt>
           <dd className="text-heading-2 font-semibold tabular-nums">{overview.total_expertise_areas.toLocaleString()}</dd>

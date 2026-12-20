@@ -26,6 +26,7 @@ import type {
   UserExpertiseTag,
 } from "../types";
 import { Banner, EmptyState } from "./Profile";
+import { Select } from "../components/Select";
 
 const FILTER_OPTIONS: { value: StaffSearchCategory; label: string }[] = [
   { value: "all", label: "All Fields" },
@@ -114,12 +115,16 @@ export function StaffDirectoryPage() {
       await navigator.clipboard.writeText(email);
       setCopiedEmail(email);
     } catch {
-      setError("Could not copy the email address. Please copy it manually.");
+      setError("Copy failed; select the email address and copy it manually.");
     }
   }
 
   async function generateCv(row: StaffDirectoryEntry) {
-    if (!row.has_exportable_data || cvBusy) return;
+    if (cvBusy) return;
+    if (!row.has_exportable_data) {
+      setError("Add publications, expertise tags or academic background before previewing a CV.");
+      return;
+    }
     const previewTab = window.open("", "_blank");
     if (!previewTab) {
       setError("Allow pop-ups for this site to preview the one-page CV.");
@@ -174,7 +179,7 @@ export function StaffDirectoryPage() {
       await submitSync(id);
     } catch (err) {
       setPendingSyncTargetId(null);
-      setError(extractApiError(err, "Could not start the profile update."));
+      setError(extractApiError(err, "Could not start publication sync."));
     } finally {
       setSyncBusy(false);
     }
@@ -229,12 +234,10 @@ export function StaffDirectoryPage() {
     );
   }, [rows]);
 
-  const scopeLabel =
+  const searchPlaceholder =
     filter === "all"
-      ? "Search names, departments, expertise tags and publications. Name matches appear first."
-      : `Search scoped to: ${
-          FILTER_OPTIONS.find((o) => o.value === filter)?.label ?? filter
-        }.`;
+      ? "Search names, departments, expertise or publications"
+      : `Search ${FILTER_OPTIONS.find((o) => o.value === filter)?.label.toLowerCase() ?? filter}…`;
 
   return (
     <div className="space-y-6">
@@ -249,10 +252,11 @@ export function StaffDirectoryPage() {
       <section className="card space-y-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-end">
           <div className="flex-1">
-            <label className="label">Main search</label>
+            <label htmlFor="staff-search" className="label">Search Staff</label>
             <input
+              id="staff-search"
               className="input"
-              placeholder="Search staff…"
+              placeholder={searchPlaceholder}
               value={q}
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => {
@@ -261,20 +265,8 @@ export function StaffDirectoryPage() {
             />
           </div>
           <div className="md:w-56">
-            <label className="label">Filter</label>
-            <select
-              className="input"
-              value={filter}
-              onChange={(e) =>
-                setFilter(e.target.value as StaffSearchCategory)
-              }
-            >
-              {FILTER_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+            <label htmlFor="staff-filter" className="label">Filter</label>
+            <Select id="staff-filter" label="Filter" value={filter} options={FILTER_OPTIONS} onChange={setFilter} />
           </div>
           <button
             type="button"
@@ -285,7 +277,6 @@ export function StaffDirectoryPage() {
             {busy ? "Searching…" : "Search"}
           </button>
         </div>
-        <p className="text-caption text-text-tertiary">{scopeLabel}</p>
       </section>
 
       <section className="space-y-3">
@@ -405,10 +396,10 @@ export function StaffDirectoryPage() {
                   disabled={syncBusy || Boolean(pendingSyncTargetId)}
                 >
                   {syncBusy
-                    ? "Starting update…"
+                    ? "Starting sync…"
                     : pendingSyncTargetId
-                      ? "Update in progress…"
-                      : "Update Profile"}
+                      ? "Sync in progress…"
+                      : "Sync Publications & Expertise"}
                 </button>
                 <button
                   type="button"
@@ -680,17 +671,13 @@ function StaffCard({
           )}
         </div>
       )}
+      {!row.has_exportable_data && <p className="text-caption text-text-tertiary">Add publications, expertise tags or academic background to preview a CV.</p>}
       <div className="mt-auto flex flex-wrap justify-end gap-2 pt-1">
         <button
           type="button"
           className="btn-primary"
           onClick={() => onGenerateCv(row)}
           disabled={!row.has_exportable_data || cvBusy !== null}
-          title={
-            row.has_exportable_data
-              ? "Open this staff member's one-page CV in a new tab."
-              : "This profile has no expertise, publications, or academic background to export yet."
-          }
         >
           {cvBusy === row.id ? "Generating…" : "View One-page CV"}
         </button>

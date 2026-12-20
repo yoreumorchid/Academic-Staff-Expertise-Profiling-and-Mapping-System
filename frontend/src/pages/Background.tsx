@@ -169,9 +169,9 @@ export function AcademicBackgroundPage() {
 
       <div className="card flex items-center justify-between gap-4">
         <div>
-          <p className="text-body text-text-primary font-signature">
+          <h2 className="text-body-lg font-semibold text-text-primary">
             Bulk import via CSV
-          </p>
+          </h2>
           
         </div>
         <div className="flex items-center gap-3">

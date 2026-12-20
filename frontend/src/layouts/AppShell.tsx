@@ -183,11 +183,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             onClick={() => openStaff(r.id)}
                             className="w-full px-4 py-3 text-left transition-colors hover:bg-bg-surface"
                           >
-                            <div className="text-body text-text-primary">
+                            <div className="text-body font-semibold text-text-primary">
                               {r.full_name}
                             </div>
-                            <div className="text-caption text-text-tertiary">
-                              {r.department ?? "Department n/a"}   {r.email}
+                            <div className="mt-1 flex flex-wrap gap-x-6 gap-y-1 text-caption font-normal normal-case text-text-tertiary">
+                              <span>{r.department ?? "Department n/a"}</span>
+                              <span className="break-all">{r.email}</span>
                             </div>
                             {r.tag_labels.length > 0 && (
                               <div className="mt-1 flex items-center gap-1 overflow-x-auto">
