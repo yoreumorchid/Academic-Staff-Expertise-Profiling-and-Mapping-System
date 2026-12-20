@@ -4,7 +4,7 @@ Metric v2 matches publication evaluation: one-to-one semantic assignment,
 document-macro and pooled-micro scores, with failures counted as empty output.
 Latency covers normalization attempts only, including failures, not extraction,
 embedding evaluation or the application sync flow. Cost is unavailable without
-measured token usage and dated pricing. See GOLD_PROTOCOL.md before final runs.
+measured token usage and dated pricing. See evaluation/guides/GOLD_PROTOCOL.md before final runs.
 
 Use --providers deepseek,gpt4o-mini,gemini,custom as configured in .env.eval.
 Missing credentials are reported as skipped, never as a successful comparison.
@@ -21,6 +21,7 @@ from pathlib import Path
 from statistics import median
 from math import ceil
 import hashlib
+from uuid import NAMESPACE_URL, uuid5
 from typing import Dict, List, Optional, Sequence
 
 # Load .env.eval BEFORE importing app code so evaluation keys are in
@@ -33,7 +34,7 @@ if _EVAL_ENV.exists():
 
 from evaluation.scripts.tag_metrics import maximum_matches, summarize_counts
 from app.services.embeddings import cosine_similarity, embed_text
-from app.services.llm_normalize import normalize_keywords
+from app.services.llm_normalize import PublicationNLPInput, normalize_publication_batch, publication_prompt
 from app.services.nlp_pipeline import extract_keywords
 from evaluation.scripts._common import (
     canonicalise,
@@ -138,7 +139,7 @@ def _resolve_providers(requested: List[str]) -> List[_ProviderConfig]:
             available.append(_ProviderConfig("gpt4o-mini", "gpt-4o-mini", api_key, None))
         elif key == "gemini":
             api_key = os.getenv("GEMINI_API_KEY", "")
-            model = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
+            model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
             api_base = "https://generativelanguage.googleapis.com/v1beta/openai/"
             if not api_key:
                 print(f"[warn] GEMINI_API_KEY not set — skipping 'gemini' provider.")
@@ -196,14 +197,17 @@ async def _eval_provider(
             t0 = time.perf_counter()
             error_type = None
             try:
+                paper = PublicationNLPInput(publication_id=uuid5(NAMESPACE_URL, pub_id),
+                    abstract=abstract[:4000], phrases=raw_terms[:15])
                 normalized = await asyncio.wait_for(
-                    normalize_keywords(raw_terms, abstract=abstract), timeout=timeout_seconds)
-                norm_terms = [t.canonical_label for t in normalized]
-                if not norm_terms:
-                    raise ValueError("empty response")
+                    normalize_publication_batch([paper]), timeout=timeout_seconds)
+                norm_terms = [t.canonical_label for result in normalized for t in result.tags]
             except Exception as exc:
                 text = str(exc).lower()
-                if isinstance(exc, TimeoutError) or "timeout" in text:
+                validation_stage = getattr(exc, "details", {}).get("validation_stage")
+                if validation_stage:
+                    error_type = "evidence_" + validation_stage
+                elif isinstance(exc, TimeoutError) or "timeout" in text:
                     error_type = "api_timeout"
                 elif any(word in text for word in ("json", "parse", "unparseable")):
                     error_type = "json_parse_error"
@@ -407,8 +411,9 @@ async def main_async(args: argparse.Namespace) -> None:
         "temperature": settings.llm_temperature,
         "embedding_model": settings.embedding_model,
         "scibert_model": settings.scibert_model,
-        "prompt_template": _PROMPT_TEMPLATE,
-        "prompt_limits": {"abstract_characters": 4000, "phrases": 80},
+        "prompt_template": publication_prompt([]),
+        "normalization_path": "production publication evidence; one paper per evaluation request",
+        "prompt_limits": {"abstract_characters": 4000, "phrases": 15},
         "script_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "n_papers": len(abstracts),
         "k": args.k,

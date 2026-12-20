@@ -27,18 +27,18 @@ def test_provider_uses_frozen_inputs_and_restores_environment(monkeypatch):
     monkeypatch.setenv("LLM_MODEL", "original-model")
     seen = []
 
-    async def normalize(terms, *, abstract):
+    async def normalize(papers):
         assert os.environ["LLM_API_BASE"] == ""
-        seen.append(terms)
-        if abstract == "fails":
+        seen.append(papers[0].phrases)
+        if papers[0].abstract == "fails":
             raise TimeoutError("test timeout")
-        return [SimpleNamespace(canonical_label="networks"),
-                SimpleNamespace(canonical_label="networking")]
+        return [SimpleNamespace(tags=[SimpleNamespace(canonical_label="networks"),
+                SimpleNamespace(canonical_label="networking")])]
 
     async def embed(tag):
         return [1.0, 0.0]
 
-    monkeypatch.setattr(eval_llm, "normalize_keywords", normalize)
+    monkeypatch.setattr(eval_llm, "normalize_publication_batch", normalize)
     monkeypatch.setattr(eval_llm, "_embed_cached", embed)
     result = asyncio.run(eval_llm._eval_provider(
         eval_llm._ProviderConfig("synthetic", "fixture", "test-key", None),
@@ -55,12 +55,12 @@ def test_provider_uses_frozen_inputs_and_restores_environment(monkeypatch):
 
 def test_evaluator_failure_is_not_misreported_as_provider_failure(monkeypatch):
     async def normalize(*args, **kwargs):
-        return [SimpleNamespace(canonical_label="networks")]
+        return [SimpleNamespace(tags=[SimpleNamespace(canonical_label="networks")])]
 
     async def embed(tag):
         raise RuntimeError("local embedding evaluator failed")
 
-    monkeypatch.setattr(eval_llm, "normalize_keywords", normalize)
+    monkeypatch.setattr(eval_llm, "normalize_publication_batch", normalize)
     monkeypatch.setattr(eval_llm, "_embed_cached", embed)
     with pytest.raises(RuntimeError, match="local embedding"):
         asyncio.run(eval_llm._eval_provider(

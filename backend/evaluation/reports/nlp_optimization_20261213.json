@@ -1,0 +1,1744 @@
+{
+  "date": "2026-12-13",
+  "semantic_accuracy": "Development reference exact/semantic P/R/F1 measured on 27 papers, 3 rounds; independent human accuracy not established.",
+  "studies": [
+    {
+      "source_file": "paired_100.json",
+      "result_sha256": "e7f7aa757c30fd850ae82f7c83e53919776df7fe3668f94a3261db3966738abd",
+      "dataset_sha256": "7e22b797be1ae8483947dd718b4cbef7aaed7cfae5ff9e066519e454dd1e023f",
+      "rows": [
+        {
+          "profile": "deepseek_low_json",
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "thinking": "low",
+          "temperature": 0.1,
+          "actual_response_models": [
+            "deepseek-flash"
+          ],
+          "rounds": 3,
+          "planned_rounds": 3,
+          "papers": 100,
+          "concurrency": 4,
+          "median_seconds": 153.60206349997316,
+          "attempts": 102,
+          "validated": 102,
+          "complete_rounds": 3,
+          "errors": {},
+          "median_cost_low": 0.07028519999999999,
+          "median_cost_high": 0.14057039999999998
+        },
+        {
+          "profile": "gemini_high_json",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "thinking": "high",
+          "temperature": 0.1,
+          "actual_response_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "rounds": 3,
+          "planned_rounds": 3,
+          "papers": 100,
+          "concurrency": 4,
+          "median_seconds": 121.13430239999434,
+          "attempts": 102,
+          "validated": 102,
+          "complete_rounds": 3,
+          "errors": {},
+          "median_cost_low": 0.4652044,
+          "median_cost_high": 0.4652044
+        },
+        {
+          "profile": "openai_json",
+          "provider": "openai",
+          "model": "gpt-4o-mini",
+          "thinking": "provider_default",
+          "temperature": 0.1,
+          "actual_response_models": [
+            "gpt-4o-mini-2024-07-18"
+          ],
+          "rounds": 3,
+          "planned_rounds": 3,
+          "papers": 100,
+          "concurrency": 4,
+          "median_seconds": 63.275548700010404,
+          "attempts": 102,
+          "validated": 65,
+          "complete_rounds": 0,
+          "errors": {
+            "publication_ids": 31,
+            "evidence_reference": 6
+          },
+          "median_cost_low": 0.02674905,
+          "median_cost_high": 0.02674905
+        },
+        {
+          "profile": "openai_luna_off_json",
+          "provider": "openai",
+          "model": "gpt-6-luna",
+          "thinking": "off",
+          "temperature": 0.1,
+          "actual_response_models": [
+            "gpt-6-luna"
+          ],
+          "rounds": 3,
+          "planned_rounds": 3,
+          "papers": 100,
+          "concurrency": 4,
+          "median_seconds": 37.81985719996737,
+          "attempts": 102,
+          "validated": 102,
+          "complete_rounds": 3,
+          "errors": {},
+          "median_cost_low": 0.023789300000000003,
+          "median_cost_high": 0.026991125
+        }
+      ]
+    },
+    {
+      "source_file": "quality_candidates_pilot.json",
+      "result_sha256": "52e8a6f02797f0972b3c3f6d3b6e8a1faab1d154f06f2673453bf7fe86341ba6",
+      "dataset_sha256": "75d59dd800533b8b1851a755df06559558cdf78551b08cca9683a35ed7e151c4",
+      "rows": [
+        {
+          "profile": "openai_sol_low_json",
+          "provider": "openai",
+          "model": "gpt-6.2-sol",
+          "thinking": "low",
+          "temperature": null,
+          "actual_response_models": [
+            "gpt-6.2-sol"
+          ],
+          "rounds": 3,
+          "planned_rounds": 3,
+          "papers": 6,
+          "concurrency": 1,
+          "median_seconds": 22.28950219997205,
+          "attempts": 6,
+          "validated": 6,
+          "complete_rounds": 3,
+          "errors": {},
+          "median_cost_low": 0.032784,
+          "median_cost_high": 0.0365025
+        },
+        {
+          "profile": "openai_sol_high_json",
+          "provider": "openai",
+          "model": "gpt-6.2-sol",
+          "thinking": "high",
+          "temperature": null,
+          "actual_response_models": [
+            "gpt-6.2-sol"
+          ],
+          "rounds": 3,
+          "planned_rounds": 3,
+          "papers": 6,
+          "concurrency": 1,
+          "median_seconds": 38.22357929998543,
+          "attempts": 6,
+          "validated": 6,
+          "complete_rounds": 3,
+          "errors": {},
+          "median_cost_low": 0.046934,
+          "median_cost_high": 0.0506525
+        },
+        {
+          "profile": "gemini_flash38_low_json",
+          "provider": "gemini",
+          "model": "gemini-3.8-flash",
+          "thinking": "low",
+          "temperature": 0.1,
+          "actual_response_models": [
+            "gemini-3.8-flash"
+          ],
+          "rounds": 3,
+          "planned_rounds": 3,
+          "papers": 6,
+          "concurrency": 1,
+          "median_seconds": 10.681413699989207,
+          "attempts": 6,
+          "validated": 6,
+          "complete_rounds": 3,
+          "errors": {},
+          "median_cost_low": 0.0124935,
+          "median_cost_high": 0.0124935
+        },
+        {
+          "profile": "gemini_flash38_high_json",
+          "provider": "gemini",
+          "model": "gemini-3.8-flash",
+          "thinking": "high",
+          "temperature": 0.1,
+          "actual_response_models": [
+            "gemini-3.8-flash"
+          ],
+          "rounds": 3,
+          "planned_rounds": 3,
+          "papers": 6,
+          "concurrency": 1,
+          "median_seconds": 114.26638450002065,
+          "attempts": 6,
+          "validated": 6,
+          "complete_rounds": 3,
+          "errors": {},
+          "median_cost_low": 0.08371725,
+          "median_cost_high": 0.08371725
+        },
+        {
+          "profile": "deepseek_pro_low_json",
+          "provider": "deepseek",
+          "model": "deepseek-v4-pro",
+          "thinking": "low",
+          "temperature": 0.1,
+          "actual_response_models": [
+            "deepseek-v4-pro"
+          ],
+          "rounds": 3,
+          "planned_rounds": 3,
+          "papers": 6,
+          "concurrency": 1,
+          "median_seconds": 98.26398770004744,
+          "attempts": 6,
+          "validated": 6,
+          "complete_rounds": 3,
+          "errors": {},
+          "median_cost_low": 0.026549159999999995,
+          "median_cost_high": 0.05309831999999999
+        },
+        {
+          "profile": "deepseek_pro_high_json",
+          "provider": "deepseek",
+          "model": "deepseek-v4-pro",
+          "thinking": "high",
+          "temperature": 0.1,
+          "actual_response_models": [
+            "deepseek-v4-pro"
+          ],
+          "rounds": 3,
+          "planned_rounds": 3,
+          "papers": 6,
+          "concurrency": 1,
+          "median_seconds": 88.5346331000328,
+          "attempts": 6,
+          "validated": 6,
+          "complete_rounds": 3,
+          "errors": {},
+          "median_cost_low": 0.023492040000000002,
+          "median_cost_high": 0.046984080000000004
+        }
+      ]
+    },
+    {
+      "source_file": "luna_thinking_pilot.json",
+      "result_sha256": "968a3a3c5dc1f62fff88bef6aba7bfec0d60e2405e242b16e327ccc9ea5ad8da",
+      "dataset_sha256": "75d59dd800533b8b1851a755df06559558cdf78551b08cca9683a35ed7e151c4",
+      "rows": [
+        {
+          "profile": "openai_luna_low_json",
+          "provider": "openai",
+          "model": "gpt-6-luna",
+          "thinking": "low",
+          "temperature": null,
+          "actual_response_models": [
+            "gpt-6-luna"
+          ],
+          "rounds": 3,
+          "planned_rounds": 3,
+          "papers": 6,
+          "concurrency": 1,
+          "median_seconds": 12.32692170003429,
+          "attempts": 6,
+          "validated": 6,
+          "complete_rounds": 3,
+          "errors": {},
+          "median_cost_low": 0.0016327,
+          "median_cost_high": 0.001818625
+        },
+        {
+          "profile": "openai_luna_high_json",
+          "provider": "openai",
+          "model": "gpt-6-luna",
+          "thinking": "high",
+          "temperature": null,
+          "actual_response_models": [
+            "gpt-6-luna"
+          ],
+          "rounds": 3,
+          "planned_rounds": 3,
+          "papers": 6,
+          "concurrency": 1,
+          "median_seconds": 40.53156650002347,
+          "attempts": 6,
+          "validated": 6,
+          "complete_rounds": 3,
+          "errors": {},
+          "median_cost_low": 0.0043487,
+          "median_cost_high": 0.004534625
+        }
+      ]
+    }
+  ],
+  "full_flows": [
+    {
+      "run_label": "comparison",
+      "profile": "deepseek_low_json",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "thinking": "low",
+      "corpus_hash": "10cfbead6826f98fe9ec47a6d98c722e4e077fedecfd4e16bb39fa5e19bc22ba",
+      "status": "failed",
+      "seconds": 81.3742457999615,
+      "completed": 0,
+      "concurrency": 8,
+      "jobs": 1,
+      "worker_startup_seconds": 16.863239600032102,
+      "stage_seconds": {
+        "load_profile": 0.04,
+        "fetch_publications": 10.797,
+        "persist_publications": 0.232,
+        "abstract_embeddings": 8.687,
+        "keyword_extraction": 41.458,
+        "llm_normalization": 19.238,
+        "harvest_total": 80.458
+      },
+      "attempts": 8,
+      "validated": 6,
+      "errors": {
+        "evidence_reference": 2
+      },
+      "cost": {
+        "currency": "USD",
+        "price_date": "2026-12-03",
+        "invoice": false,
+        "status": "estimated",
+        "low": 0.015273,
+        "high": 0.030546,
+        "cache_tokens": 0,
+        "source": "https://api-docs.deepseek.com/quick_start/pricing/",
+        "assumption": "standardized uncached comparison; peak/off-peak range; output includes reasoning once; not observed-cache invoice"
+      },
+      "unchanged_seconds": null,
+      "unchanged_llm_calls": null,
+      "nlp_inputs_checked": 24,
+      "same_abstracts_and_candidates_as_other_cases": true,
+      "cleanup": {
+        "database_removed": true,
+        "broker_namespace_removed": true
+      },
+      "result_sha256": "ed1dfa6d1f770377e5d57249877e45334147adf3c104c6d2590ec1daec1af227"
+    },
+    {
+      "run_label": "comparison",
+      "profile": "gemini_high_json",
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "thinking": "high",
+      "corpus_hash": "10cfbead6826f98fe9ec47a6d98c722e4e077fedecfd4e16bb39fa5e19bc22ba",
+      "status": "succeeded",
+      "seconds": 242.00327149999794,
+      "completed": 100,
+      "concurrency": 8,
+      "jobs": 4,
+      "worker_startup_seconds": 17.91355110000586,
+      "stage_seconds": {
+        "load_profile": 0.244,
+        "fetch_publications": 10.476,
+        "persist_publications": 0.22,
+        "abstract_embeddings": 11.001000000000001,
+        "keyword_extraction": 118.443,
+        "llm_normalization": 96.924,
+        "save_tags_and_evidence": 0.9609999999999999,
+        "harvest_total": 90.867,
+        "commit_results": 0.015
+      },
+      "attempts": 34,
+      "validated": 34,
+      "errors": {},
+      "cost": {
+        "currency": "USD",
+        "price_date": "2026-12-03",
+        "invoice": false,
+        "status": "estimated",
+        "low": 0.48064009999999996,
+        "high": 0.48064009999999996,
+        "inferred_extra_output_tokens": 143093,
+        "source": "https://aistudio.google.com/docs/models/gemini-3.5-flash-lite#pricing",
+        "assumption": "paid standard, uncached; output includes total-input-completion gap (inferred thoughts); no free credits, tax, discounts or cache savings"
+      },
+      "unchanged_seconds": 9.254642700019758,
+      "unchanged_llm_calls": 0,
+      "nlp_inputs_checked": 100,
+      "same_abstracts_and_candidates_as_other_cases": true,
+      "cleanup": {
+        "database_removed": true,
+        "broker_namespace_removed": true
+      },
+      "result_sha256": "857684df6b0a7b5abb14493edace34046ebf80a8dc6cfea790278b8ad27dd527"
+    },
+    {
+      "run_label": "comparison",
+      "profile": "openai_luna_off_json",
+      "provider": "openai",
+      "model": "gpt-6-luna",
+      "thinking": "off",
+      "corpus_hash": "10cfbead6826f98fe9ec47a6d98c722e4e077fedecfd4e16bb39fa5e19bc22ba",
+      "status": "succeeded",
+      "seconds": 182.07672249997267,
+      "completed": 100,
+      "concurrency": 8,
+      "jobs": 4,
+      "worker_startup_seconds": 21.451547699980438,
+      "stage_seconds": {
+        "load_profile": 0.25,
+        "fetch_publications": 11.056,
+        "persist_publications": 0.278,
+        "abstract_embeddings": 11.670999999999998,
+        "keyword_extraction": 121.39799999999998,
+        "llm_normalization": 32.794999999999995,
+        "save_tags_and_evidence": 1.1870000000000003,
+        "harvest_total": 75.213,
+        "commit_results": 0.015
+      },
+      "attempts": 34,
+      "validated": 34,
+      "errors": {},
+      "cost": {
+        "currency": "USD",
+        "price_date": "2026-12-13",
+        "invoice": false,
+        "status": "estimated",
+        "low": 0.0238775,
+        "high": 0.027084125,
+        "source": "https://developers.openai.com/api/docs/models/gpt-6-luna",
+        "assumption": "standard uncached comparison; completion includes reasoning; no credits/tax; GPT-6 upper bound assumes all input billed as 30-minute cache writes (no 12-hour retention requested)"
+      },
+      "unchanged_seconds": 10.789161199994851,
+      "unchanged_llm_calls": 0,
+      "nlp_inputs_checked": 100,
+      "same_abstracts_and_candidates_as_other_cases": true,
+      "cleanup": {
+        "database_removed": true,
+        "broker_namespace_removed": true
+      },
+      "result_sha256": "a5163c46d88fb58ad28494bf1cdef4ba437b9ba7aff599ea46cbd8ea130ad649"
+    },
+    {
+      "run_label": "quality_comparison",
+      "profile": "deepseek_pro_high_json",
+      "provider": "deepseek",
+      "model": "deepseek-v4-pro",
+      "thinking": "high",
+      "corpus_hash": "10cfbead6826f98fe9ec47a6d98c722e4e077fedecfd4e16bb39fa5e19bc22ba",
+      "status": "succeeded",
+      "seconds": 759.5280316999997,
+      "completed": 100,
+      "concurrency": 8,
+      "jobs": 4,
+      "worker_startup_seconds": 17.906940999964718,
+      "stage_seconds": {
+        "load_profile": 0.312,
+        "fetch_publications": 9.533,
+        "persist_publications": 0.322,
+        "abstract_embeddings": 14.304,
+        "keyword_extraction": 146.578,
+        "llm_normalization": 582.4350000000001,
+        "save_tags_and_evidence": 1.791,
+        "harvest_total": 239.705,
+        "commit_results": 0.021
+      },
+      "attempts": 34,
+      "validated": 34,
+      "errors": {},
+      "cost": {
+        "currency": "USD",
+        "price_date": "2026-12-13",
+        "invoice": false,
+        "status": "estimated",
+        "low": 0.5477472,
+        "high": 1.0954944,
+        "source": "https://api-docs.deepseek.com/quick_start/pricing/",
+        "assumption": "standardized uncached comparison; peak/off-peak range; output includes reasoning once; not observed-cache invoice"
+      },
+      "unchanged_seconds": 8.729259599989746,
+      "unchanged_llm_calls": 0,
+      "nlp_inputs_checked": 100,
+      "same_abstracts_and_candidates_as_other_cases": true,
+      "cleanup": {
+        "database_removed": true,
+        "broker_namespace_removed": true
+      },
+      "result_sha256": "2176fd6564555f3caf300755462f038d0617a9c00cd2c5313bba55de7deefeb5"
+    },
+    {
+      "run_label": "quality_comparison",
+      "profile": "openai_sol_low_json",
+      "provider": "openai",
+      "model": "gpt-6.2-sol",
+      "thinking": "low",
+      "corpus_hash": "10cfbead6826f98fe9ec47a6d98c722e4e077fedecfd4e16bb39fa5e19bc22ba",
+      "status": "succeeded",
+      "seconds": 221.3123912999872,
+      "completed": 100,
+      "concurrency": 8,
+      "jobs": 4,
+      "worker_startup_seconds": 17.426399299991317,
+      "stage_seconds": {
+        "load_profile": 0.264,
+        "fetch_publications": 8.712,
+        "persist_publications": 0.245,
+        "abstract_embeddings": 11.009999999999998,
+        "keyword_extraction": 117.709,
+        "llm_normalization": 78.402,
+        "save_tags_and_evidence": 1.2570000000000001,
+        "harvest_total": 83.473,
+        "commit_results": 0.015
+      },
+      "attempts": 34,
+      "validated": 34,
+      "errors": {},
+      "cost": {
+        "currency": "USD",
+        "price_date": "2026-12-13",
+        "invoice": false,
+        "status": "estimated",
+        "low": 0.5259,
+        "high": 0.5900325,
+        "source": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+        "assumption": "standard uncached comparison; completion includes reasoning; no credits/tax; GPT-6 upper bound assumes all input billed as 30-minute cache writes (no 12-hour retention requested)"
+      },
+      "unchanged_seconds": 9.233244400005788,
+      "unchanged_llm_calls": 0,
+      "nlp_inputs_checked": 100,
+      "same_abstracts_and_candidates_as_other_cases": true,
+      "cleanup": {
+        "database_removed": true,
+        "broker_namespace_removed": true
+      },
+      "result_sha256": "c12c762f458cea43682abfb4f688bebfdc631b7038ddef602eed66f1712364c3"
+    },
+    {
+      "run_label": "gemini_instrumentation_rerun",
+      "profile": "gemini_flash38_low_json",
+      "provider": "gemini",
+      "model": "gemini-3.8-flash",
+      "thinking": "low",
+      "corpus_hash": "10cfbead6826f98fe9ec47a6d98c722e4e077fedecfd4e16bb39fa5e19bc22ba",
+      "status": "succeeded",
+      "seconds": 227.332375900005,
+      "completed": 100,
+      "concurrency": 8,
+      "jobs": 4,
+      "worker_startup_seconds": 17.89744560001418,
+      "stage_seconds": {
+        "load_profile": 0.232,
+        "fetch_publications": 11.294,
+        "persist_publications": 0.268,
+        "abstract_embeddings": 12.23,
+        "keyword_extraction": 149.157,
+        "llm_normalization": 49.516,
+        "save_tags_and_evidence": 1.0230000000000001,
+        "harvest_total": 114.163,
+        "commit_results": 0.016
+      },
+      "attempts": 34,
+      "validated": 34,
+      "errors": {},
+      "cost": {
+        "currency": "USD",
+        "price_date": "2026-12-13",
+        "invoice": false,
+        "price_valid_through": "2026-12-31",
+        "status": "estimated",
+        "low": 0.21192525,
+        "high": 0.21192525,
+        "inferred_extra_output_tokens": 0,
+        "source": "https://aistudio.google.com/docs/models/gemini-3.8-flash#pricing",
+        "assumption": "paid standard uncached promotional price through 2026-12-31; output includes total-token gap; 2027 prices double"
+      },
+      "unchanged_seconds": 9.25923349999357,
+      "unchanged_llm_calls": 0,
+      "nlp_inputs_checked": 100,
+      "same_abstracts_and_candidates_as_other_cases": true,
+      "cleanup": {
+        "database_removed": true,
+        "broker_namespace_removed": true
+      },
+      "result_sha256": "26f089e355ca18c5232bf08bf528cee5358047830fdffb3ed271844d20d0d826"
+    },
+    {
+      "run_label": "gemini_sequential_confirmation",
+      "profile": "gemini_flash38_low_json",
+      "provider": "gemini",
+      "model": "gemini-3.8-flash",
+      "thinking": "low",
+      "corpus_hash": "10cfbead6826f98fe9ec47a6d98c722e4e077fedecfd4e16bb39fa5e19bc22ba",
+      "status": "succeeded",
+      "seconds": 193.4150026999996,
+      "completed": 100,
+      "concurrency": 8,
+      "jobs": 4,
+      "worker_startup_seconds": 18.406937399995513,
+      "stage_seconds": {
+        "load_profile": 0.235,
+        "fetch_publications": 9.159,
+        "persist_publications": 0.212,
+        "abstract_embeddings": 10.924000000000001,
+        "keyword_extraction": 117.423,
+        "llm_normalization": 51.351,
+        "save_tags_and_evidence": 1.032,
+        "harvest_total": 74.334,
+        "commit_results": 0.013000000000000001
+      },
+      "attempts": 34,
+      "validated": 34,
+      "errors": {},
+      "cost": {
+        "currency": "USD",
+        "price_date": "2026-12-13",
+        "invoice": false,
+        "price_valid_through": "2026-12-31",
+        "status": "estimated",
+        "low": 0.21518775,
+        "high": 0.21518775,
+        "inferred_extra_output_tokens": 0,
+        "source": "https://aistudio.google.com/docs/models/gemini-3.8-flash#pricing",
+        "assumption": "paid standard uncached promotional price through 2026-12-31; output includes total-token gap; 2027 prices double"
+      },
+      "unchanged_seconds": 9.222940500010736,
+      "unchanged_llm_calls": 0,
+      "nlp_inputs_checked": 100,
+      "same_abstracts_and_candidates_as_other_cases": true,
+      "cleanup": {
+        "database_removed": true,
+        "broker_namespace_removed": true
+      },
+      "result_sha256": "888f5994aecef1c79d6e64e9ad1ca91bd28b6a0f8e28f74f4c3cea102f51c919"
+    },
+    {
+      "run_label": "deepseek_low_primary",
+      "profile": "deepseek_pro_low_json",
+      "provider": "deepseek",
+      "model": "deepseek-v4-pro",
+      "thinking": "low",
+      "corpus_hash": "10cfbead6826f98fe9ec47a6d98c722e4e077fedecfd4e16bb39fa5e19bc22ba",
+      "status": "succeeded",
+      "seconds": 725.2714808000019,
+      "completed": 100,
+      "concurrency": 8,
+      "jobs": 4,
+      "worker_startup_seconds": 26.65237490000436,
+      "stage_seconds": {
+        "load_profile": 0.249,
+        "fetch_publications": 12.233,
+        "persist_publications": 0.251,
+        "abstract_embeddings": 18.081000000000003,
+        "keyword_extraction": 148.522,
+        "llm_normalization": 540.568,
+        "save_tags_and_evidence": 1.344,
+        "harvest_total": 246.784,
+        "commit_results": 0.013000000000000001
+      },
+      "attempts": 34,
+      "validated": 34,
+      "errors": {},
+      "cost": {
+        "currency": "USD",
+        "price_date": "2026-12-13",
+        "invoice": false,
+        "status": "estimated",
+        "low": 0.5279590799999999,
+        "high": 1.0559181599999998,
+        "source": "https://api-docs.deepseek.com/quick_start/pricing/",
+        "assumption": "standardized uncached comparison; peak/off-peak range; output includes reasoning once; not observed-cache invoice"
+      },
+      "unchanged_seconds": 8.218485100020189,
+      "unchanged_llm_calls": 0,
+      "nlp_inputs_checked": 100,
+      "same_abstracts_and_candidates_as_other_cases": true,
+      "cleanup": {
+        "database_removed": true,
+        "broker_namespace_removed": true
+      },
+      "result_sha256": "b25f6bf622e7a782d3dab666efb44bfc5b4bebe8218680aab55800bdfe892570"
+    }
+  ],
+  "excluded_tool_failures": [
+    {
+      "profile": "gemini_flash38_low_json",
+      "reason": "instrumentation PermissionError WinError 5 replacing trace file; not model validation failure",
+      "attempts": 8,
+      "validated": 8,
+      "spent_cost": {
+        "currency": "USD",
+        "price_date": "2026-12-13",
+        "invoice": false,
+        "price_valid_through": "2026-12-31",
+        "status": "estimated",
+        "low": 0.05179275,
+        "high": 0.05179275,
+        "inferred_extra_output_tokens": 0,
+        "source": "https://aistudio.google.com/docs/models/gemini-3.8-flash#pricing",
+        "assumption": "paid standard uncached promotional price through 2026-12-31; output includes total-token gap; 2027 prices double"
+      },
+      "result_sha256": "dbfaea029ac0f0d82cac16175674d2e5b61e98248e6b3763f35074a7810c563c"
+    }
+  ],
+  "costs": "USD standard uncached estimates, including failed generation; GPT-6 range allows 30-minute cache writes; not invoices",
+  "timing_limit": "Development machine; some initial cases overlapped other NLP work. Gemini sequential confirmation runs after other benchmarks finish; original runs retained. Not a production load test.",
+  "accuracy_speed_evaluation": {
+    "reference_kind": "existing_project_development_reference",
+    "independent_human_ground_truth": false,
+    "reference_papers": 27,
+    "repeated_generations_per_profile": 81,
+    "profiles_evaluated": 9,
+    "primary_metric": "document-macro canonical exact F1; all rounds and failed papers included",
+    "auxiliary_metric": "one-to-one semantic F1 at fixed development cosine threshold 0.7",
+    "speed_limit_seconds": 300,
+    "speed_unit": "complete 100-paper backend workflow; failed runs are not fast completed runs",
+    "reference_sha256": "191958cadae81365512cfd7f1e6e6fdb2293f3cd5ab630be7c38485db0c6e9a1",
+    "predictions_sha256": "f1d0d01f1d41d5fb05976507097e13adc27b1b3626cb4fa39e98a64c5056e64b",
+    "scoring_sha256": "a65abd43dfd495dcddf5f63d78e90986571602df259537671edc633bc6a0f75a",
+    "profiles": [
+      {
+        "profile": "openai_sol_low_json",
+        "model": "gpt-6.2-sol",
+        "thinking": "low",
+        "eligible_100": true,
+        "eligibility_reason_100": "eligible",
+        "full_flow_100_seconds": 221.3123912999872,
+        "completed_100": 100,
+        "cost_100": {
+          "currency": "USD",
+          "price_date": "2026-12-13",
+          "invoice": false,
+          "status": "estimated",
+          "low": 0.5259,
+          "high": 0.5900325,
+          "source": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+          "assumption": "standard uncached comparison; completion includes reasoning; no credits/tax; GPT-6 upper bound assumes all input billed as 30-minute cache writes (no 12-hour retention requested)"
+        },
+        "exact": {
+          "n": 81,
+          "macro": {
+            "precision": 0.47536743092298644,
+            "recall": 0.42416225749559083,
+            "f1": 0.44237388126277016
+          },
+          "micro": {
+            "precision": 0.4679144385026738,
+            "recall": 0.41371158392434987,
+            "f1": 0.4391468005018821,
+            "tp": 175,
+            "fp": 199,
+            "fn": 248
+          }
+        },
+        "semantic": {
+          "n": 81,
+          "macro": {
+            "precision": 0.6117871840094062,
+            "recall": 0.5443268665490888,
+            "f1": 0.5686347260421334
+          },
+          "micro": {
+            "precision": 0.5989304812834224,
+            "recall": 0.5295508274231678,
+            "f1": 0.5621079046424089,
+            "tp": 224,
+            "fp": 150,
+            "fn": 199
+          }
+        },
+        "reference_papers": 27,
+        "paper_generations": 81,
+        "failed_paper_generations": 0,
+        "exact_macro_f1_bootstrap_95": [
+          0.38436501769835096,
+          0.49906047313454716
+        ],
+        "flow_30": {
+          "profile": "openai_sol_low_json",
+          "model": "gpt-6.2-sol",
+          "thinking": "low",
+          "status": "succeeded",
+          "completed": 30,
+          "seconds": 82.92662089999067,
+          "concurrency": 8,
+          "corpus_hash": "95816ac5b0b34fe130c557cf885bf953735632308e7c98ad70dca6013f319bba",
+          "errors": [],
+          "cost": {
+            "currency": "USD",
+            "price_date": "2026-12-13",
+            "invoice": false,
+            "status": "estimated",
+            "low": 0.159274,
+            "high": 0.178685,
+            "source": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+            "assumption": "standard uncached comparison; completion includes reasoning; no credits/tax; GPT-6 upper bound assumes all input billed as 30-minute cache writes (no 12-hour retention requested)"
+          },
+          "unchanged_llm_calls": 0,
+          "cleanup": {
+            "database_removed": true,
+            "broker_namespace_removed": true
+          },
+          "same_inputs": true,
+          "result_sha256": "1f15f55b12964f20c1962f224034fbd2efa4acb6153d317d42381d82f8e10d3e"
+        }
+      },
+      {
+        "profile": "gemini_flash38_low_json",
+        "model": "gemini-3.8-flash",
+        "thinking": "low",
+        "eligible_100": true,
+        "eligibility_reason_100": "eligible",
+        "full_flow_100_seconds": 193.4150026999996,
+        "completed_100": 100,
+        "cost_100": {
+          "currency": "USD",
+          "price_date": "2026-12-13",
+          "invoice": false,
+          "price_valid_through": "2026-12-31",
+          "status": "estimated",
+          "low": 0.21518775,
+          "high": 0.21518775,
+          "inferred_extra_output_tokens": 0,
+          "source": "https://aistudio.google.com/docs/models/gemini-3.8-flash#pricing",
+          "assumption": "paid standard uncached promotional price through 2026-12-31; output includes total-token gap; 2027 prices double"
+        },
+        "exact": {
+          "n": 81,
+          "macro": {
+            "precision": 0.6174897119341564,
+            "recall": 0.4087007642563198,
+            "f1": 0.47779990928139077
+          },
+          "micro": {
+            "precision": 0.623574144486692,
+            "recall": 0.3877068557919622,
+            "f1": 0.47813411078717194,
+            "tp": 164,
+            "fp": 99,
+            "fn": 259
+          }
+        },
+        "semantic": {
+          "n": 81,
+          "macro": {
+            "precision": 0.6545267489711935,
+            "recall": 0.4336272780717225,
+            "f1": 0.5073873314614056
+          },
+          "micro": {
+            "precision": 0.6653992395437263,
+            "recall": 0.41371158392434987,
+            "f1": 0.5102040816326531,
+            "tp": 175,
+            "fp": 88,
+            "fn": 248
+          }
+        },
+        "reference_papers": 27,
+        "paper_generations": 81,
+        "failed_paper_generations": 0,
+        "exact_macro_f1_bootstrap_95": [
+          0.3962647092276722,
+          0.5597321060284023
+        ],
+        "flow_30": {
+          "profile": "gemini_flash38_low_json",
+          "model": "gemini-3.8-flash",
+          "thinking": "low",
+          "status": "succeeded",
+          "completed": 30,
+          "seconds": 80.58781340002315,
+          "concurrency": 8,
+          "corpus_hash": "95816ac5b0b34fe130c557cf885bf953735632308e7c98ad70dca6013f319bba",
+          "errors": [],
+          "cost": {
+            "currency": "USD",
+            "price_date": "2026-12-13",
+            "invoice": false,
+            "price_valid_through": "2026-12-31",
+            "status": "estimated",
+            "low": 0.06801375,
+            "high": 0.06801375,
+            "inferred_extra_output_tokens": 0,
+            "source": "https://aistudio.google.com/docs/models/gemini-3.8-flash#pricing",
+            "assumption": "paid standard uncached promotional price through 2026-12-31; output includes total-token gap; 2027 prices double"
+          },
+          "unchanged_llm_calls": 0,
+          "cleanup": {
+            "database_removed": true,
+            "broker_namespace_removed": true
+          },
+          "same_inputs": true,
+          "result_sha256": "ab3e6d44d957d370c430017d47c9255d6c666179032c15a3adf4e99a064e9c4a"
+        }
+      },
+      {
+        "profile": "openai_luna_off_json",
+        "model": "gpt-6-luna",
+        "thinking": "off",
+        "eligible_100": true,
+        "eligibility_reason_100": "eligible",
+        "full_flow_100_seconds": 182.07672249997267,
+        "completed_100": 100,
+        "cost_100": {
+          "currency": "USD",
+          "price_date": "2026-12-13",
+          "invoice": false,
+          "status": "estimated",
+          "low": 0.0238775,
+          "high": 0.027084125,
+          "source": "https://developers.openai.com/api/docs/models/gpt-6-luna",
+          "assumption": "standard uncached comparison; completion includes reasoning; no credits/tax; GPT-6 upper bound assumes all input billed as 30-minute cache writes (no 12-hour retention requested)"
+        },
+        "exact": {
+          "n": 81,
+          "macro": {
+            "precision": 0.5581422692533804,
+            "recall": 0.42336860670194004,
+            "f1": 0.47150380483713816
+          },
+          "micro": {
+            "precision": 0.5356037151702786,
+            "recall": 0.408983451536643,
+            "f1": 0.4638069705093833,
+            "tp": 173,
+            "fp": 150,
+            "fn": 250
+          }
+        },
+        "semantic": {
+          "n": 81,
+          "macro": {
+            "precision": 0.6655790711346267,
+            "recall": 0.5130805408583187,
+            "f1": 0.5682160774753368
+          },
+          "micro": {
+            "precision": 0.6501547987616099,
+            "recall": 0.49645390070921985,
+            "f1": 0.5630026809651474,
+            "tp": 210,
+            "fp": 113,
+            "fn": 213
+          }
+        },
+        "reference_papers": 27,
+        "paper_generations": 81,
+        "failed_paper_generations": 0,
+        "exact_macro_f1_bootstrap_95": [
+          0.39886649701464516,
+          0.5399292065958733
+        ],
+        "flow_30": {
+          "profile": "openai_luna_off_json",
+          "model": "gpt-6-luna",
+          "thinking": "off",
+          "status": "succeeded",
+          "completed": 30,
+          "seconds": 69.68169800000032,
+          "concurrency": 8,
+          "corpus_hash": "95816ac5b0b34fe130c557cf885bf953735632308e7c98ad70dca6013f319bba",
+          "errors": [],
+          "cost": {
+            "currency": "USD",
+            "price_date": "2026-12-13",
+            "invoice": false,
+            "status": "estimated",
+            "low": 0.0071362000000000005,
+            "high": 0.00810675,
+            "source": "https://developers.openai.com/api/docs/models/gpt-6-luna",
+            "assumption": "standard uncached comparison; completion includes reasoning; no credits/tax; GPT-6 upper bound assumes all input billed as 30-minute cache writes (no 12-hour retention requested)"
+          },
+          "unchanged_llm_calls": 0,
+          "cleanup": {
+            "database_removed": true,
+            "broker_namespace_removed": true
+          },
+          "same_inputs": true,
+          "result_sha256": "9dbadc9355e00d6c9b4b9ceefe3c06f88542ea5960c608b6c61d7f8274e8fd2b"
+        }
+      },
+      {
+        "profile": "gemini_high_json",
+        "model": "gemini-3.5-flash-lite",
+        "thinking": "high",
+        "eligible_100": true,
+        "eligibility_reason_100": "eligible",
+        "full_flow_100_seconds": 242.00327149999794,
+        "completed_100": 100,
+        "cost_100": {
+          "currency": "USD",
+          "price_date": "2026-12-03",
+          "invoice": false,
+          "status": "estimated",
+          "low": 0.48064009999999996,
+          "high": 0.48064009999999996,
+          "inferred_extra_output_tokens": 143093,
+          "source": "https://aistudio.google.com/docs/models/gemini-3.5-flash-lite#pricing",
+          "assumption": "paid standard, uncached; output includes total-input-completion gap (inferred thoughts); no free credits, tax, discounts or cache savings"
+        },
+        "exact": {
+          "n": 81,
+          "macro": {
+            "precision": 0.5995884773662551,
+            "recall": 0.34750146972369195,
+            "f1": 0.42690217875403064
+          },
+          "micro": {
+            "precision": 0.5899581589958159,
+            "recall": 0.3333333333333333,
+            "f1": 0.4259818731117825,
+            "tp": 141,
+            "fp": 98,
+            "fn": 282
+          }
+        },
+        "semantic": {
+          "n": 81,
+          "macro": {
+            "precision": 0.6674897119341564,
+            "recall": 0.3868018812463257,
+            "f1": 0.47531754939162346
+          },
+          "micro": {
+            "precision": 0.6569037656903766,
+            "recall": 0.37115839243498816,
+            "f1": 0.47432024169184295,
+            "tp": 157,
+            "fp": 82,
+            "fn": 266
+          }
+        },
+        "reference_papers": 27,
+        "paper_generations": 81,
+        "failed_paper_generations": 0,
+        "exact_macro_f1_bootstrap_95": [
+          0.3504115226337449,
+          0.5025974025974026
+        ],
+        "flow_30": null
+      },
+      {
+        "profile": "gemini_low_json",
+        "model": "gemini-3.5-flash-lite",
+        "thinking": "low",
+        "eligible_100": false,
+        "eligibility_reason_100": "account_credits_depleted",
+        "full_flow_100_seconds": 64.99125900003128,
+        "completed_100": 0,
+        "cost_100": {
+          "currency": "USD",
+          "price_date": "2026-12-03",
+          "invoice": false,
+          "status": "incomplete_usage",
+          "low": null,
+          "high": null
+        },
+        "exact": {
+          "n": 81,
+          "macro": {
+            "precision": 0.8024691358024691,
+            "recall": 0.31249265138154025,
+            "f1": 0.43520478150107783
+          },
+          "micro": {
+            "precision": 0.8129032258064516,
+            "recall": 0.2978723404255319,
+            "f1": 0.4359861591695502,
+            "tp": 126,
+            "fp": 29,
+            "fn": 297
+          }
+        },
+        "semantic": {
+          "n": 81,
+          "macro": {
+            "precision": 0.8209876543209876,
+            "recall": 0.31907701352145795,
+            "f1": 0.44490495786792084
+          },
+          "micro": {
+            "precision": 0.832258064516129,
+            "recall": 0.3049645390070922,
+            "f1": 0.4463667820069204,
+            "tp": 129,
+            "fp": 26,
+            "fn": 294
+          }
+        },
+        "reference_papers": 27,
+        "paper_generations": 81,
+        "failed_paper_generations": 3,
+        "exact_macro_f1_bootstrap_95": [
+          0.3667940427199686,
+          0.5012933568489124
+        ],
+        "flow_30": {
+          "profile": "gemini_low_json",
+          "model": "gemini-3.5-flash-lite",
+          "thinking": "low",
+          "status": "succeeded",
+          "completed": 30,
+          "seconds": 60.387432499963325,
+          "concurrency": 8,
+          "corpus_hash": "95816ac5b0b34fe130c557cf885bf953735632308e7c98ad70dca6013f319bba",
+          "errors": [],
+          "cost": {
+            "currency": "USD",
+            "price_date": "2026-12-03",
+            "invoice": false,
+            "status": "estimated",
+            "low": 0.0289075,
+            "high": 0.0289075,
+            "inferred_extra_output_tokens": 0,
+            "source": "https://aistudio.google.com/docs/models/gemini-3.5-flash-lite#pricing",
+            "assumption": "paid standard, uncached; output includes total-input-completion gap (inferred thoughts); no free credits, tax, discounts or cache savings"
+          },
+          "unchanged_llm_calls": 0,
+          "cleanup": {
+            "database_removed": true,
+            "broker_namespace_removed": true
+          },
+          "same_inputs": true,
+          "result_sha256": "b9c8812f84ffeca2ee27dc7326f9a016e12b51f94654bab4a3c501e045be88ec"
+        }
+      },
+      {
+        "profile": "gemini_json",
+        "model": "gemini-3.5-flash-lite",
+        "thinking": "provider_default",
+        "eligible_100": false,
+        "eligibility_reason_100": "account_credits_depleted",
+        "full_flow_100_seconds": 65.56167320004897,
+        "completed_100": 0,
+        "cost_100": {
+          "currency": "USD",
+          "price_date": "2026-12-03",
+          "invoice": false,
+          "status": "incomplete_usage",
+          "low": null,
+          "high": null
+        },
+        "exact": {
+          "n": 81,
+          "macro": {
+            "precision": 0.7063786008230453,
+            "recall": 0.3481187536743092,
+            "f1": 0.44645662978996314
+          },
+          "micro": {
+            "precision": 0.717948717948718,
+            "recall": 0.3309692671394799,
+            "f1": 0.45307443365695793,
+            "tp": 140,
+            "fp": 55,
+            "fn": 283
+          }
+        },
+        "semantic": {
+          "n": 81,
+          "macro": {
+            "precision": 0.7423868312757201,
+            "recall": 0.3647854203409759,
+            "f1": 0.4688454206972726
+          },
+          "micro": {
+            "precision": 0.7538461538461538,
+            "recall": 0.3475177304964539,
+            "f1": 0.47572815533980584,
+            "tp": 147,
+            "fp": 48,
+            "fn": 276
+          }
+        },
+        "reference_papers": 27,
+        "paper_generations": 81,
+        "failed_paper_generations": 3,
+        "exact_macro_f1_bootstrap_95": [
+          0.3724903354532984,
+          0.514530668234372
+        ],
+        "flow_30": {
+          "profile": "gemini_json",
+          "model": "gemini-3.5-flash-lite",
+          "thinking": "provider_default",
+          "status": "succeeded",
+          "completed": 30,
+          "seconds": 97.05436919996282,
+          "concurrency": 8,
+          "corpus_hash": "95816ac5b0b34fe130c557cf885bf953735632308e7c98ad70dca6013f319bba",
+          "errors": [],
+          "cost": {
+            "currency": "USD",
+            "price_date": "2026-12-03",
+            "invoice": false,
+            "status": "estimated",
+            "low": 0.02882,
+            "high": 0.02882,
+            "inferred_extra_output_tokens": 0,
+            "source": "https://aistudio.google.com/docs/models/gemini-3.5-flash-lite#pricing",
+            "assumption": "paid standard, uncached; output includes total-input-completion gap (inferred thoughts); no free credits, tax, discounts or cache savings"
+          },
+          "unchanged_llm_calls": 0,
+          "cleanup": {
+            "database_removed": true,
+            "broker_namespace_removed": true
+          },
+          "same_inputs": true,
+          "result_sha256": "5bb934c82231b3e662532959558dd14b766b0803285b1507b157fafcc3f49c88"
+        }
+      },
+      {
+        "profile": "deepseek_low_json",
+        "model": "deepseek-flash",
+        "thinking": "low",
+        "eligible_100": false,
+        "eligibility_reason_100": "100_paper_flow_failed",
+        "full_flow_100_seconds": 90.7620631000027,
+        "completed_100": 0,
+        "cost_100": {
+          "currency": "USD",
+          "price_date": "2026-12-03",
+          "invoice": false,
+          "status": "estimated",
+          "low": 0.011752488,
+          "high": 0.023504976,
+          "cache_tokens": 29696,
+          "source": "https://api-docs.deepseek.com/quick_start/pricing/",
+          "assumption": "peak/off-peak range; actual reported cache use when available"
+        },
+        "exact": {
+          "n": 81,
+          "macro": {
+            "precision": 0.526665686850872,
+            "recall": 0.49200470311581423,
+            "f1": 0.499222588111477
+          },
+          "micro": {
+            "precision": 0.5275590551181102,
+            "recall": 0.475177304964539,
+            "f1": 0.5,
+            "tp": 201,
+            "fp": 180,
+            "fn": 222
+          }
+        },
+        "semantic": {
+          "n": 81,
+          "macro": {
+            "precision": 0.6378404859886342,
+            "recall": 0.5845972957084068,
+            "f1": 0.5979977498496016
+          },
+          "micro": {
+            "precision": 0.6299212598425197,
+            "recall": 0.5673758865248227,
+            "f1": 0.5970149253731344,
+            "tp": 240,
+            "fp": 141,
+            "fn": 183
+          }
+        },
+        "reference_papers": 27,
+        "paper_generations": 81,
+        "failed_paper_generations": 0,
+        "exact_macro_f1_bootstrap_95": [
+          0.42177321992136807,
+          0.5709545598434487
+        ],
+        "flow_30": null
+      },
+      {
+        "profile": "deepseek_off_json",
+        "model": "deepseek-flash",
+        "thinking": "off",
+        "eligible_100": false,
+        "eligibility_reason_100": "100_paper_flow_failed",
+        "full_flow_100_seconds": 73.32024800003273,
+        "completed_100": 0,
+        "cost_100": {
+          "currency": "USD",
+          "price_date": "2026-12-03",
+          "invoice": false,
+          "status": "estimated",
+          "low": 0.0054258959999999995,
+          "high": 0.010851791999999999,
+          "cache_tokens": 18432,
+          "source": "https://api-docs.deepseek.com/quick_start/pricing/",
+          "assumption": "peak/off-peak range; actual reported cache use when available"
+        },
+        "exact": {
+          "n": 81,
+          "macro": {
+            "precision": 0.49626690182245736,
+            "recall": 0.4513521457965902,
+            "f1": 0.46502948354800205
+          },
+          "micro": {
+            "precision": 0.523121387283237,
+            "recall": 0.42789598108747046,
+            "f1": 0.47074122236671,
+            "tp": 181,
+            "fp": 165,
+            "fn": 242
+          }
+        },
+        "semantic": {
+          "n": 81,
+          "macro": {
+            "precision": 0.5896237507348618,
+            "recall": 0.5248089359200471,
+            "f1": 0.5461368535442609
+          },
+          "micro": {
+            "precision": 0.6127167630057804,
+            "recall": 0.5011820330969267,
+            "f1": 0.5513654096228868,
+            "tp": 212,
+            "fp": 134,
+            "fn": 211
+          }
+        },
+        "reference_papers": 27,
+        "paper_generations": 81,
+        "failed_paper_generations": 3,
+        "exact_macro_f1_bootstrap_95": [
+          0.3767267026526286,
+          0.5484029002547521
+        ],
+        "flow_30": null
+      },
+      {
+        "profile": "openai_legacy_mini_json",
+        "model": "gpt-4o-mini",
+        "thinking": "provider_default",
+        "eligible_100": false,
+        "eligibility_reason_100": "100_paper_flow_failed",
+        "full_flow_100_seconds": 66.53345869999612,
+        "completed_100": 0,
+        "cost_100": {
+          "currency": "USD",
+          "price_date": "2026-12-13",
+          "invoice": false,
+          "status": "estimated",
+          "low": 0.006625649999999999,
+          "high": 0.006625649999999999,
+          "source": "https://developers.openai.com/api/docs/models/gpt-4o-mini",
+          "assumption": "standard uncached comparison; completion includes reasoning; no credits/tax; GPT-6 upper bound assumes all input billed as 30-minute cache writes (no 12-hour retention requested)"
+        },
+        "exact": {
+          "n": 81,
+          "macro": {
+            "precision": 0.25864197530864197,
+            "recall": 0.1408289241622575,
+            "f1": 0.17762189799226835
+          },
+          "micro": {
+            "precision": 0.4351145038167939,
+            "recall": 0.1347517730496454,
+            "f1": 0.20577617328519854,
+            "tp": 57,
+            "fp": 74,
+            "fn": 366
+          }
+        },
+        "semantic": {
+          "n": 81,
+          "macro": {
+            "precision": 0.30493827160493825,
+            "recall": 0.16537330981775425,
+            "f1": 0.20923431849357776
+          },
+          "micro": {
+            "precision": 0.5190839694656488,
+            "recall": 0.1607565011820331,
+            "f1": 0.24548736462093865,
+            "tp": 68,
+            "fp": 63,
+            "fn": 355
+          }
+        },
+        "reference_papers": 27,
+        "paper_generations": 81,
+        "failed_paper_generations": 36,
+        "exact_macro_f1_bootstrap_95": [
+          0.10887891258261628,
+          0.2487672135820284
+        ],
+        "flow_30": null
+      }
+    ],
+    "strict_F1_ranking_100": [
+      "gemini_flash38_low_json",
+      "openai_luna_off_json",
+      "openai_sol_low_json",
+      "gemini_high_json"
+    ],
+    "speed_gate_cases": [
+      {
+        "profile": "openai_luna_low_json",
+        "model": "gpt-6-luna",
+        "thinking": "low",
+        "status": "succeeded",
+        "completed": 100,
+        "seconds": 202.6355606999714,
+        "concurrency": 8,
+        "corpus_hash": "10cfbead6826f98fe9ec47a6d98c722e4e077fedecfd4e16bb39fa5e19bc22ba",
+        "errors": [],
+        "cost": {
+          "currency": "USD",
+          "price_date": "2026-12-13",
+          "invoice": false,
+          "status": "estimated",
+          "low": 0.029322,
+          "high": 0.032528625,
+          "source": "https://developers.openai.com/api/docs/models/gpt-6-luna",
+          "assumption": "standard uncached comparison; completion includes reasoning; no credits/tax; GPT-6 upper bound assumes all input billed as 30-minute cache writes (no 12-hour retention requested)"
+        },
+        "unchanged_llm_calls": 0,
+        "cleanup": {
+          "database_removed": true,
+          "broker_namespace_removed": true,
+          "reason": "Parent benchmark series stopped after user reduced scope to 30; active case finished normally."
+        },
+        "same_inputs": true,
+        "result_sha256": "80e46c1f773fab328e58e2c76edfba6aa5bb80cadb8435369ee09584e2a2228b"
+      },
+      {
+        "profile": "deepseek_low_json",
+        "model": "deepseek-flash",
+        "thinking": "low",
+        "status": "failed",
+        "completed": 0,
+        "seconds": 90.7620631000027,
+        "concurrency": 8,
+        "corpus_hash": "10cfbead6826f98fe9ec47a6d98c722e4e077fedecfd4e16bb39fa5e19bc22ba",
+        "errors": [
+          "evidence_reference"
+        ],
+        "cost": {
+          "currency": "USD",
+          "price_date": "2026-12-03",
+          "invoice": false,
+          "status": "estimated",
+          "low": 0.011752488,
+          "high": 0.023504976,
+          "cache_tokens": 29696,
+          "source": "https://api-docs.deepseek.com/quick_start/pricing/",
+          "assumption": "peak/off-peak range; actual reported cache use when available"
+        },
+        "unchanged_llm_calls": null,
+        "cleanup": {
+          "database_removed": true,
+          "broker_namespace_removed": true
+        },
+        "same_inputs": true,
+        "result_sha256": "35b31144d36083a098980b6c3ab5389c6ae6da6f0d35a0d729b77d822ef482f1"
+      },
+      {
+        "profile": "deepseek_off_json",
+        "model": "deepseek-flash",
+        "thinking": "off",
+        "status": "failed",
+        "completed": 0,
+        "seconds": 73.32024800003273,
+        "concurrency": 8,
+        "corpus_hash": "10cfbead6826f98fe9ec47a6d98c722e4e077fedecfd4e16bb39fa5e19bc22ba",
+        "errors": [
+          "evidence_reference"
+        ],
+        "cost": {
+          "currency": "USD",
+          "price_date": "2026-12-03",
+          "invoice": false,
+          "status": "estimated",
+          "low": 0.0054258959999999995,
+          "high": 0.010851791999999999,
+          "cache_tokens": 18432,
+          "source": "https://api-docs.deepseek.com/quick_start/pricing/",
+          "assumption": "peak/off-peak range; actual reported cache use when available"
+        },
+        "unchanged_llm_calls": null,
+        "cleanup": {
+          "database_removed": true,
+          "broker_namespace_removed": true
+        },
+        "same_inputs": true,
+        "result_sha256": "2b2c5dedae1a3f33712eebd1beb99165c7f05bfe470057193e6047ff5efa5d70"
+      },
+      {
+        "profile": "gemini_json",
+        "model": "gemini-3.5-flash-lite",
+        "thinking": "provider_default",
+        "status": "failed",
+        "completed": 0,
+        "seconds": 65.56167320004897,
+        "concurrency": 8,
+        "corpus_hash": "10cfbead6826f98fe9ec47a6d98c722e4e077fedecfd4e16bb39fa5e19bc22ba",
+        "errors": [
+          "provider",
+          "provider",
+          "provider",
+          "provider",
+          "provider",
+          "provider",
+          "provider",
+          "provider"
+        ],
+        "cost": {
+          "currency": "USD",
+          "price_date": "2026-12-03",
+          "invoice": false,
+          "status": "incomplete_usage",
+          "low": null,
+          "high": null
+        },
+        "unchanged_llm_calls": null,
+        "cleanup": {
+          "database_removed": true,
+          "broker_namespace_removed": true
+        },
+        "same_inputs": true,
+        "result_sha256": "9068f9baa6e53a8e87917ff20365d6a54fe9af0932f07c856be7d896c00d9637",
+        "blocker": "account_credits_depleted",
+        "provider_status_code": 402
+      },
+      {
+        "profile": "gemini_low_json",
+        "model": "gemini-3.5-flash-lite",
+        "thinking": "low",
+        "status": "failed",
+        "completed": 0,
+        "seconds": 64.99125900003128,
+        "concurrency": 8,
+        "corpus_hash": "10cfbead6826f98fe9ec47a6d98c722e4e077fedecfd4e16bb39fa5e19bc22ba",
+        "errors": [
+          "provider",
+          "provider",
+          "provider",
+          "provider",
+          "provider",
+          "provider",
+          "provider",
+          "provider"
+        ],
+        "cost": {
+          "currency": "USD",
+          "price_date": "2026-12-03",
+          "invoice": false,
+          "status": "incomplete_usage",
+          "low": null,
+          "high": null
+        },
+        "unchanged_llm_calls": null,
+        "cleanup": {
+          "database_removed": true,
+          "broker_namespace_removed": true
+        },
+        "same_inputs": true,
+        "result_sha256": "d11b49681391624efeb22d044a835c635060508b15c29f9b245861fac1e5ca60",
+        "blocker": "account_credits_depleted",
+        "provider_status_code": 402
+      },
+      {
+        "profile": "openai_legacy_mini_json",
+        "model": "gpt-4o-mini",
+        "thinking": "provider_default",
+        "status": "failed",
+        "completed": 0,
+        "seconds": 66.53345869999612,
+        "concurrency": 8,
+        "corpus_hash": "10cfbead6826f98fe9ec47a6d98c722e4e077fedecfd4e16bb39fa5e19bc22ba",
+        "errors": [
+          "evidence_reference",
+          "publication_ids",
+          "evidence_reference",
+          "evidence_reference"
+        ],
+        "cost": {
+          "currency": "USD",
+          "price_date": "2026-12-13",
+          "invoice": false,
+          "status": "estimated",
+          "low": 0.006625649999999999,
+          "high": 0.006625649999999999,
+          "source": "https://developers.openai.com/api/docs/models/gpt-4o-mini",
+          "assumption": "standard uncached comparison; completion includes reasoning; no credits/tax; GPT-6 upper bound assumes all input billed as 30-minute cache writes (no 12-hour retention requested)"
+        },
+        "unchanged_llm_calls": null,
+        "cleanup": {
+          "database_removed": true,
+          "broker_namespace_removed": true
+        },
+        "same_inputs": true,
+        "result_sha256": "3f45e78ad9a41c988c23d5df33c9975c501932d2b0c602132c23505250c5ac63"
+      }
+    ],
+    "caveat": "Unverified legacy development labels, not independent human gold. Exact scores penalize alternate valid names; semantic scores use an uncalibrated development threshold .70. Neither is certified real-world accuracy.",
+    "current_timing_scope_papers": 30,
+    "scope_change": "User reduced timing workload to 30 papers and requested a simple evaluation; previous 100-paper evidence retained separately.",
+    "full_flows_30": [
+      {
+        "profile": "gemini_flash38_low_json",
+        "model": "gemini-3.8-flash",
+        "thinking": "low",
+        "status": "succeeded",
+        "completed": 30,
+        "seconds": 80.58781340002315,
+        "concurrency": 8,
+        "corpus_hash": "95816ac5b0b34fe130c557cf885bf953735632308e7c98ad70dca6013f319bba",
+        "errors": [],
+        "cost": {
+          "currency": "USD",
+          "price_date": "2026-12-13",
+          "invoice": false,
+          "price_valid_through": "2026-12-31",
+          "status": "estimated",
+          "low": 0.06801375,
+          "high": 0.06801375,
+          "inferred_extra_output_tokens": 0,
+          "source": "https://aistudio.google.com/docs/models/gemini-3.8-flash#pricing",
+          "assumption": "paid standard uncached promotional price through 2026-12-31; output includes total-token gap; 2027 prices double"
+        },
+        "unchanged_llm_calls": 0,
+        "cleanup": {
+          "database_removed": true,
+          "broker_namespace_removed": true
+        },
+        "same_inputs": true,
+        "result_sha256": "ab3e6d44d957d370c430017d47c9255d6c666179032c15a3adf4e99a064e9c4a"
+      },
+      {
+        "profile": "gemini_json",
+        "model": "gemini-3.5-flash-lite",
+        "thinking": "provider_default",
+        "status": "succeeded",
+        "completed": 30,
+        "seconds": 97.05436919996282,
+        "concurrency": 8,
+        "corpus_hash": "95816ac5b0b34fe130c557cf885bf953735632308e7c98ad70dca6013f319bba",
+        "errors": [],
+        "cost": {
+          "currency": "USD",
+          "price_date": "2026-12-03",
+          "invoice": false,
+          "status": "estimated",
+          "low": 0.02882,
+          "high": 0.02882,
+          "inferred_extra_output_tokens": 0,
+          "source": "https://aistudio.google.com/docs/models/gemini-3.5-flash-lite#pricing",
+          "assumption": "paid standard, uncached; output includes total-input-completion gap (inferred thoughts); no free credits, tax, discounts or cache savings"
+        },
+        "unchanged_llm_calls": 0,
+        "cleanup": {
+          "database_removed": true,
+          "broker_namespace_removed": true
+        },
+        "same_inputs": true,
+        "result_sha256": "5bb934c82231b3e662532959558dd14b766b0803285b1507b157fafcc3f49c88"
+      },
+      {
+        "profile": "gemini_low_json",
+        "model": "gemini-3.5-flash-lite",
+        "thinking": "low",
+        "status": "succeeded",
+        "completed": 30,
+        "seconds": 60.387432499963325,
+        "concurrency": 8,
+        "corpus_hash": "95816ac5b0b34fe130c557cf885bf953735632308e7c98ad70dca6013f319bba",
+        "errors": [],
+        "cost": {
+          "currency": "USD",
+          "price_date": "2026-12-03",
+          "invoice": false,
+          "status": "estimated",
+          "low": 0.0289075,
+          "high": 0.0289075,
+          "inferred_extra_output_tokens": 0,
+          "source": "https://aistudio.google.com/docs/models/gemini-3.5-flash-lite#pricing",
+          "assumption": "paid standard, uncached; output includes total-input-completion gap (inferred thoughts); no free credits, tax, discounts or cache savings"
+        },
+        "unchanged_llm_calls": 0,
+        "cleanup": {
+          "database_removed": true,
+          "broker_namespace_removed": true
+        },
+        "same_inputs": true,
+        "result_sha256": "b9c8812f84ffeca2ee27dc7326f9a016e12b51f94654bab4a3c501e045be88ec"
+      },
+      {
+        "profile": "openai_luna_off_json",
+        "model": "gpt-6-luna",
+        "thinking": "off",
+        "status": "succeeded",
+        "completed": 30,
+        "seconds": 69.68169800000032,
+        "concurrency": 8,
+        "corpus_hash": "95816ac5b0b34fe130c557cf885bf953735632308e7c98ad70dca6013f319bba",
+        "errors": [],
+        "cost": {
+          "currency": "USD",
+          "price_date": "2026-12-13",
+          "invoice": false,
+          "status": "estimated",
+          "low": 0.0071362000000000005,
+          "high": 0.00810675,
+          "source": "https://developers.openai.com/api/docs/models/gpt-6-luna",
+          "assumption": "standard uncached comparison; completion includes reasoning; no credits/tax; GPT-6 upper bound assumes all input billed as 30-minute cache writes (no 12-hour retention requested)"
+        },
+        "unchanged_llm_calls": 0,
+        "cleanup": {
+          "database_removed": true,
+          "broker_namespace_removed": true
+        },
+        "same_inputs": true,
+        "result_sha256": "9dbadc9355e00d6c9b4b9ceefe3c06f88542ea5960c608b6c61d7f8274e8fd2b"
+      },
+      {
+        "profile": "openai_sol_low_json",
+        "model": "gpt-6.2-sol",
+        "thinking": "low",
+        "status": "succeeded",
+        "completed": 30,
+        "seconds": 82.92662089999067,
+        "concurrency": 8,
+        "corpus_hash": "95816ac5b0b34fe130c557cf885bf953735632308e7c98ad70dca6013f319bba",
+        "errors": [],
+        "cost": {
+          "currency": "USD",
+          "price_date": "2026-12-13",
+          "invoice": false,
+          "status": "estimated",
+          "low": 0.159274,
+          "high": 0.178685,
+          "source": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+          "assumption": "standard uncached comparison; completion includes reasoning; no credits/tax; GPT-6 upper bound assumes all input billed as 30-minute cache writes (no 12-hour retention requested)"
+        },
+        "unchanged_llm_calls": 0,
+        "cleanup": {
+          "database_removed": true,
+          "broker_namespace_removed": true
+        },
+        "same_inputs": true,
+        "result_sha256": "1f15f55b12964f20c1962f224034fbd2efa4acb6153d317d42381d82f8e10d3e"
+      }
+    ],
+    "strict_F1_ranking_30": [
+      "gemini_flash38_low_json",
+      "openai_luna_off_json",
+      "gemini_json",
+      "openai_sol_low_json",
+      "gemini_low_json"
+    ],
+    "engineering_recommendation": {
+      "primary": "gemini_flash38_low_json",
+      "alternative": "openai_luna_off_json",
+      "concurrency": 8,
+      "rationale": "Highest predeclared strict reference F1 among complete active configurations; 0.63 points above Luna does not establish real accuracy superiority. Luna has higher auxiliary semantic F1. User accepts cost; no metric-switching or formal accuracy winner claim."
+    }
+  }
+}
